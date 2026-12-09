@@ -4,6 +4,7 @@ import { useEthAssetSection } from "@/hooks/useEthAssetSection";
 import Container from "@/components/layout/Container";
 import ShowLoading from "@/components/layout/ShowLoading";
 import EthHero from "./EthHero";
+import PqaiSection from "./PqaiSection";
 import SixThingsSection from "./SixThingsSection";
 import ProductiveAssetSection from "./ProductiveAssetSection";
 import SupplySection from "./SupplySection";
@@ -25,6 +26,7 @@ export default function EthTheAssetPage() {
       <ShowLoading dataLoading={[live.isLoading, daily.isLoading]} dataValidating={[live.isValidating, daily.isValidating]} />
       <Container className="flex flex-col pt-[45px] md:pt-[30px] pb-[15px] gap-y-[60px]">
         <EthHero />
+        <PqaiSection />
         <SixThingsSection />
         <RankingSection />
         <SupplySection />

@@ -428,6 +428,7 @@ export interface TitleButtonBlock extends BaseBlock {
 export interface FaqBlockItem {
   question: string;
   answer: string;
+  startOpen?: boolean;
 }
 
 export interface FaqBlock extends BaseBlock {

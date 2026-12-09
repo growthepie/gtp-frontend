@@ -6,6 +6,7 @@ import { GTPIcon } from "@/components/layout/GTPIcon";
 import { GTPIconName } from "@/icons/gtp-icon-names";
 import { SparklineChart } from "@/components/layout/Applications/AppMetricCard";
 import { SectionTitle, SectionDescription } from "@/components/layout/TextHeadingComponents";
+import { openQuantumFaq } from "./DailySection";
 import { useEthAssetSection } from "@/hooks/useEthAssetSection";
 import { formatUptime } from "@/components/layout/EthAgg/helpers";
 import Card from "./_components/Card";
@@ -80,7 +81,7 @@ function PropCard({
   title: string;
   tag: string;
   value: string;
-  unit: string;
+  unit: React.ReactNode;
   /** Shown instead of `unit` when `unit` doesn't fit on the same line as `value`. */
   unitShort?: string;
   info: React.ReactNode;
@@ -212,7 +213,7 @@ export default function SixThingsSection() {
   return (
     <div className="flex flex-col gap-y-[15px]">
       <SectionTitle icon="gtp-backgroundinformation" title="ETH is 6 things at once" titleSize="md" as="h2" />
-      <SectionDescription>Most assets are one of these. ETH is all six.</SectionDescription>
+      <SectionDescription>Most assets are one of these. ETH is all six, and built to last.</SectionDescription>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-[15px]">
         <PropCard
@@ -299,7 +300,22 @@ export default function SixThingsSection() {
           tag="Bearer Asset"
           fallback={blockTimeDone && !blockTime}
           value={blockTime ? `${blockTime}s` : "—"}
-          unit="to settle, any day"
+          unit={
+            <>
+              to settle, any day, and soon fully quantum-safe.{" "}
+              {/* A plain #faq jump doesn't scroll on this site, so scroll by hand. */}
+              <a
+                href="#faq"
+                className="underline"
+                onClick={(e) => {
+                  e.preventDefault();
+                  openQuantumFaq();
+                }}
+              >
+                Details
+              </a>
+            </>
+          }
           info={`Whoever holds the keys owns the ETH, with no bank or broker in between. A new block lands every ${blockTime ?? "12"} seconds (block time from growthepie, read when the page loads); times for the other rails are typical, not exact.`}
         >
           {/* ETH's time is the live block time; the other rails are fixed, typical times.
@@ -368,7 +384,7 @@ export default function SixThingsSection() {
           unitShort={`for over ${uptime.years} years`}
           info="Ethereum has produced blocks continuously since July 2015, with no market hours, weekends or holidays, and no one can block a valid transaction from being included. Settlement times for card payments, wires and stock trades are typical, not exact."
         >
-          <div className="text-sm">Censorship-resistant and always available.</div>
+          <div className="text-sm">Censorship-resistant, always available, and built to last.</div>
           <MarketHours />
         </PropCard>
       </div>

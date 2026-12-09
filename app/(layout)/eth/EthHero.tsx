@@ -140,9 +140,9 @@ export default function EthHero() {
       <div className="grid grid-cols-1 @[850px]:grid-cols-2 @[1295px]:grid-cols-[2fr_1fr] gap-x-[10px] gap-y-[15px] items-center">
         <div className="flex flex-col gap-y-[15px] @[850px]:self-end">
           <div className="heading-small-xs text-color-accent-turquoise">ETH the asset</div>
-          <h1 className="heading-large-xl md:heading-large-2xl">The asset that pays you for holding it.</h1>
+          <h1 className="heading-large-xl md:heading-large-2xl">Built for what comes next.</h1>
           <div className="text-md lg:text-lg">
-            ETH secures Ethereum, earns a yield, and backs loans.
+            ETH is the native money of an open internet. It&apos;s on track to be quantum-safe by H1 2027.
           </div>
         </div>
         <div className="@[850px]:col-start-2 @[850px]:row-[1/span_2]">

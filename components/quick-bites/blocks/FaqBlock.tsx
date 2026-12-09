@@ -78,7 +78,7 @@ export const FaqBlock: React.FC<FaqBlockProps> = ({ block }) => {
             className="bg-color-bg-default"
             questionClassName=""
             answerClassName="text-md"
-            startOpen={isListLayout}
+            startOpen={isListLayout || !!item.startOpen}
           />
         ))}
       </div>

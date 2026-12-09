@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { GTPButton } from "@/components/GTPComponents/ButtonComponents/GTPButton";
 import { SectionTitle, SectionDescription, SectionButtonLink } from "@/components/layout/TextHeadingComponents";
 import Card from "./_components/Card";
@@ -25,6 +25,11 @@ function splitValue(formatted: string): { value: string; unit: string | null } {
 
 const MYTHS = [
   {
+    question: "“It’s vulnerable to quantum computers and AI.”",
+    answer:
+      "Not today. No known attack breaks Ethereum, and ETH holders don't need to do anything. Ethereum's developers have made the move to post-quantum cryptography, which also guards against AI-driven attacks, their top priority. Accounts with quantum-safe signatures already work without a network upgrade, an easier way to switch is coming in the next few weeks, and quantum-safe consensus is being tested on development networks. The target is a fully post-quantum Ethereum by the first half of 2027.",
+  },
+  {
     question: "“ETH has no cap, so it’s inflationary.”",
     answer:
       "It has no fixed cap and it has still shrunk in supply during busy periods, because fees are burned. A cap is one way to be scarce; burning is another.",
@@ -45,20 +50,31 @@ const MYTHS = [
       "Most of the fees on Ethereum today come from payments, stablecoin transfers and trading, the same things a payment network does.",
   },
   {
-    question: "“It’s vulnerable to quantum computers.”",
-    answer:
-      "In theory, for now. The signatures that wallets and validators use today could be broken by a large enough quantum computer, though no such machine exists yet. Ethereum has a plan to switch to quantum-safe cryptography: a dedicated team is building it, test networks are already running, and the aim is a quantum-safe base layer by the end of the decade.",
-  },
-  {
     question: "“AI is the future, not crypto.”",
     answer:
       "It isn't one or the other. AI agents that act on their own will need to pay for things, and banks don't open accounts for software. A wallet works for anyone, or anything, that holds a key, so agents will have wallets, not bank accounts. Ethereum already has the pieces: x402 lets an agent pay for a web request in stablecoins as part of making it, on Ethereum and its Layer 2s, and ERC-8004 gives agents an onchain identity and reputation so others can decide whether to trust them.",
   },
 ];
 
+const OPEN_QUANTUM_FAQ = "eth:open-quantum-faq";
+
+/** Scrolls to the FAQ and opens the quantum answer (the "Reliable" card's "Details" link). */
+export function openQuantumFaq() {
+  window.dispatchEvent(new Event(OPEN_QUANTUM_FAQ));
+  document.getElementById("faq")?.scrollIntoView({ behavior: "smooth" });
+}
+
 /** `children` sits between "Today in ETH" and the FAQ (the page puts Quick Bites there). */
 export default function DailySection({ children }: { children?: ReactNode }) {
   const { data: todayData } = useEthAssetSection("today");
+  // Bumped on each openQuantumFaq(): remounts the FAQ with the quantum answer open, so it
+  // opens again even if the reader closed it after an earlier click.
+  const [quantumOpens, setQuantumOpens] = useState(0);
+  useEffect(() => {
+    const open = () => setQuantumOpens((n) => n + 1);
+    window.addEventListener(OPEN_QUANTUM_FAQ, open);
+    return () => window.removeEventListener(OPEN_QUANTUM_FAQ, open);
+  }, []);
   const todayCards = (todayData?.data?.cards ?? []).slice(0, TODAY_CARD_COUNT);
   const todaySources = [...new Set(todayCards.flatMap((c) => c.sources.map((s) => s.name)))];
 
@@ -102,17 +118,22 @@ export default function DailySection({ children }: { children?: ReactNode }) {
 
       {children}
 
-      <FaqBlock
-        block={{
-          id: generateBlockId(),
-          type: "faq",
-          title: "Things you have probably heard",
-          description: "Fair objections, answered plainly.",
-          items: MYTHS,
-          // the section gap above spaces it, not the block's own margin
-          className: "!my-0",
-        }}
-      />
+      {/* #faq: openQuantumFaq() scrolls here; the quantum answer is first in the list. */}
+      <div id="faq">
+        <FaqBlock
+          key={quantumOpens}
+          block={{
+            id: generateBlockId(),
+            type: "faq",
+            title: "Things you have probably heard",
+            description: "Fair objections, answered plainly.",
+            items: MYTHS.map((m, i) => ({ ...m, startOpen: quantumOpens > 0 && i === 0 })),
+            // The section gap above spaces it, not the block's own margin. [&>p] gives the
+            // description the primary text colour of the other section descriptions.
+            className: "!my-0 [&>p]:text-color-text-primary",
+          }}
+        />
+      </div>
 
       {/* The closing cards, 15px apart like the cards in every section. */}
       <div className="flex flex-col gap-y-[15px]">

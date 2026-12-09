@@ -170,7 +170,7 @@ export default function ProductiveAssetSection() {
     <div className="flex flex-col gap-y-[15px]">
       <SectionTitle icon="gtp-metrics-fdv" title="ETH is a productive asset" titleSize="md" as="h2" />
       <SectionDescription>
-        Gold sits in a vault. ETH can do three jobs, and it can do them at the same time.
+        Gold sits in a vault. ETH stores value too, and it can do three jobs at the same time.
       </SectionDescription>
 
       {/* Same control bar as the fundamentals charts. The buttons fill the bar once it's
