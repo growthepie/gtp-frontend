@@ -16,15 +16,17 @@ import { useTheme } from 'next-themes';
 import NewBadge from './NewBadge';
 import { AnimatePresence } from 'framer-motion';
 import { useIsStaleSession } from '@/hooks/useIsStaleSession';
+import { track } from '@/lib/tracking';
 
 type Props = {
   item: SidebarLink | SidebarChainLink; // level 1 only
   isOpen: boolean;
   isParentExpanded: boolean;
+  groupLabel?: string;
   onClose?: () => void;
 };
 
-const SidebarSubItem = ({ item, isOpen, isParentExpanded, onClose }: Props) => {
+const SidebarSubItem = ({ item, isOpen, isParentExpanded, groupLabel, onClose }: Props) => {
   const isStale = useIsStaleSession();
   const { href, icon, label } = item;
   // console.log('item', item);
@@ -133,7 +135,14 @@ const SidebarSubItem = ({ item, isOpen, isParentExpanded, onClose }: Props) => {
         href={href}
         prefetch={isStale ? false : undefined}
         className={``}
-        onClick={onClose}
+        onClick={() => {
+          track("clicked Sidebar Item", {
+            item: groupLabel ? `${groupLabel} > ${label}` : label,
+            location: isMobile ? "mobile sidebar" : "desktop sidebar",
+            page: pathname,
+          });
+          onClose?.();
+        }}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
       >

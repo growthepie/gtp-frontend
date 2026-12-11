@@ -16,6 +16,7 @@ import { GTPIconName } from '@/icons/gtp-icon-names';
 import NewBadge from './NewBadge';
 import { AnimatePresence } from 'framer-motion';
 import { useIsStaleSession } from '@/hooks/useIsStaleSession';
+import { track } from '@/lib/tracking';
 
 type Props = {
   item: SidebarMenuGroupType | SidebarLink;
@@ -137,6 +138,13 @@ const SidebarItem = memo(({ item, isOpen, onClose }: Props) => {
   // ---------- Render ----------
   if (isGroup) {
     const handleToggle = () => {
+      if (!isExpanded) {
+        track("opened Sidebar Group", {
+          item: label,
+          location: isMobile ? "mobile sidebar" : "desktop sidebar",
+          page: pathname,
+        });
+      }
       setIsAnimating(true);
       setActiveGroup(isExpanded ? null : label);
       setTimeout(() => setIsAnimating(false), 300);
@@ -198,6 +206,7 @@ const SidebarItem = memo(({ item, isOpen, onClose }: Props) => {
                     item={child as SidebarLink | SidebarChainLink}
                     isOpen={isOpen}
                     isParentExpanded={isExpanded}
+                    groupLabel={label}
                     onClose={onClose}
                   />
                 );
@@ -219,7 +228,14 @@ const SidebarItem = memo(({ item, isOpen, onClose }: Props) => {
         {...getReferenceProps()}
         href={href!}
         prefetch={isStale ? false : undefined}
-        onClick={onClose}
+        onClick={() => {
+          track("clicked Sidebar Item", {
+            item: label,
+            location: isMobile ? "mobile sidebar" : "desktop sidebar",
+            page: pathname,
+          });
+          onClose?.();
+        }}
         className="md:pl-[5px] flex"
       >
         <div
