@@ -6,6 +6,7 @@ import { GTPIcon } from "./GTPIcon";
 import Heading from "./Heading";
 import { GTPIconName } from "@/icons/gtp-icon-names";
 import Icon from "./Icon";
+import BookmarkButton from "@/components/bookmarks/BookmarkButton";
 
 type TitleProps = {
   icon: GTPIconName;
@@ -20,6 +21,8 @@ type TitleProps = {
   as?: "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
   backArrow?: boolean;
   backArrowLink?: string;
+  /** Show the desktop bookmark toggle. Defaults to true for page titles (h1). */
+  bookmarkable?: boolean;
 };
 
 const titleSizeMap = {
@@ -40,8 +43,11 @@ export const Title = ({
   button,
   as = "h1",
   backArrow = false,
-  backArrowLink = ""
+  backArrowLink = "",
+  bookmarkable,
 }: TitleProps) => {
+  const showBookmark = bookmarkable ?? as === "h1";
+
   if (!button) {
     return (
       <div
@@ -60,6 +66,7 @@ export const Title = ({
         >
           {title}
         </Heading>
+        {showBookmark && <BookmarkButton title={title} icon={icon} />}
       </div>
     );
   }
@@ -78,6 +85,7 @@ export const Title = ({
         >
           {title}
         </Heading>
+        {showBookmark && <BookmarkButton title={title} icon={icon} />}
       </div>
       {button}
     </div>

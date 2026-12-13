@@ -1,5 +1,6 @@
 "use client"
 import { useMediaQuery } from "usehooks-ts";
+import SearchBookmarks from "@/components/bookmarks/SearchBookmarks";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, forwardRef, startTransition } from "react"
 import { GrayOverlay } from "../layout/Backgrounds"
 import { GTPIcon } from "../layout/GTPIcon"
@@ -2018,10 +2019,13 @@ const Filters = ({ showMore, setShowMore }: { showMore: { [key: string]: boolean
     const updateFocusedState = () => {
       const activeElement = document.activeElement;
       const isInputFocused = isGlobalSearchInputElement(activeElement);
+      // Focus on bookmark chips (hover panel) doesn't count as using search
+      const isInsideBookmarks = !!activeElement?.closest?.("[data-search-bookmarks]");
       const isInsideFilters =
         !!activeElement &&
         !!filtersRootRef.current &&
-        filtersRootRef.current.contains(activeElement);
+        filtersRootRef.current.contains(activeElement) &&
+        !isInsideBookmarks;
       setIsSearchInputFocused(isInputFocused || isInsideFilters);
     };
 
@@ -2153,6 +2157,14 @@ const Filters = ({ showMore, setShowMore }: { showMore: { [key: string]: boolean
     isSearchInputFocused &&
     recentResults.length > 0;
   const showBothRecentSections = showRecentSearches && showRecentResults;
+  // Bookmarks only show when the panel is opened by hovering the search bar,
+  // i.e. before the search is in use (input not focused, nothing typed).
+  const showBookmarks = !isMobile && !memoizedQuery && !isSearchInputFocused;
+  // Don't dispatch "clearSearchOrClose" here: its delayed close does a replaceState with the
+  // old pathname, which reverts the bookmark navigation. The hover preview closes on navigation.
+  const handleBookmarkNavigate = useCallback(() => {
+    (document.activeElement as HTMLElement | null)?.blur?.();
+  }, []);
 
   useEffect(() => {
     // reset lastBucketIndeces
@@ -2978,6 +2990,7 @@ const Filters = ({ showMore, setShowMore }: { showMore: { [key: string]: boolean
           );
         })}
       </div>}
+      {showBookmarks && <SearchBookmarks onNavigate={handleBookmarkNavigate} />}
       {showRecentSearches && (
         <div className="flex flex-col pt-[10px] pb-[15px] pl-[10px] pr-[25px] gap-y-[15px] text-[10px]">
           <div className="flex flex-col md:flex-row gap-x-[10px] gap-y-[10px] items-start overflow-y-hidden">

@@ -14,6 +14,7 @@ import { DropdownArrow } from '../layout/SidebarMenuGroup';
 import { useState } from 'react';
 import { useTheme } from 'next-themes';
 import NewBadge from './NewBadge';
+import BookmarkedIndicator from '@/components/bookmarks/BookmarkedIndicator';
 import { AnimatePresence } from 'framer-motion';
 import { useIsStaleSession } from '@/hooks/useIsStaleSession';
 import { track } from '@/lib/tracking';
@@ -92,6 +93,7 @@ const SidebarSubItem = ({ item, isOpen, isParentExpanded, groupLabel, onClose }:
       </div>
       <div className={`flex flex-1 min-w-0 items-center whitespace-nowrap heading-large-xs overflow-hidden transition-opacity duration-200 pl-[15px] ${isOpen ? 'opacity-100' : 'opacity-0'}`}>
         {label}
+        <BookmarkedIndicator href={href} className="ml-[8px]" />
         {/* New Badge (Mobile) */}
         {item.isNew && isMobile && (
           <span className={`px-[5px] py-[2px] heading-xxs mx-[10px] rounded-full bg-gradient-to-b from-[#FE5468] to-[#FFDF27] text-[rgb(var(--ui-active))] uppercase tracking-wide transition-opacity duration-100 ${showBadge ? "opacity-100" : "opacity-0"}`}>

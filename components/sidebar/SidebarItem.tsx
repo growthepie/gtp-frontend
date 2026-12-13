@@ -12,6 +12,7 @@ import {
   safePolygon
 } from '@floating-ui/react';
 import SidebarSubItem from './SidebarSubItem';
+import BookmarkedIndicator from '@/components/bookmarks/BookmarkedIndicator';
 import { GTPIconName } from '@/icons/gtp-icon-names';
 import NewBadge from './NewBadge';
 import { AnimatePresence } from 'framer-motion';
@@ -39,6 +40,8 @@ const SidebarItem = memo(({ item, isOpen, onClose }: Props) => {
 
   const { setIsAnimating, setActiveGroup, activeGroup } = useSidebarContext();
   const isExpanded = isGroup ? activeGroup === label : false;
+  // Grayscale this item's logo while a different group is expanded
+  const isDimmed = activeGroup !== null && !isExpanded;
 
   const { refs, floatingStyles, context, middlewareData } = useFloating({
     open: isTooltipOpen,
@@ -76,16 +79,24 @@ const SidebarItem = memo(({ item, isOpen, onClose }: Props) => {
   }, [item, isOpen, isExpanded, isGroup]);
 
   const isActiveTopLink = !isGroup && pathname === href;
+  // Collapsed group that contains the current page gets the active background
+  const isActiveCollapsedGroup =
+    isGroup &&
+    !isExpanded &&
+    (item as SidebarMenuGroupType).children.some(
+      (child) => child.type !== 'title' && (child as SidebarLink | SidebarChainLink).href === pathname,
+    );
 
   const showBadge = item.isNew && isOpen && !isExpanded && !isActiveTopLink;
 
   const RowContent = (
     <>
-      <div className="relative flex items-center justify-center rounded-full size-[38px] min-w-[38px]">
+      <div className={`relative flex items-center justify-center rounded-full size-[38px] min-w-[38px] transition-[filter] duration-200 ${isDimmed ? 'grayscale group-hover/sidebar-item:grayscale-0' : ''}`}>
         <DropdownIcon size="lg" icon={icon} iconBackground="none" showArrow={isGroup} isOpen={isExpanded} contextMenuOptions={{ isLink: !isGroup }} disableAnimation={true} />
       </div>
       <div className={`flex-1 flex items-center overflow-hidden transition-opacity duration-200 whitespace-nowrap pl-[5px] ${isOpen ? 'opacity-100' : 'opacity-0'}`}>
-        <span className="heading-large-md whitespace-nowrap">{label}</span>
+        <span className={`heading-large-md whitespace-nowrap transition-colors duration-200 ${isDimmed ? "text-color-text-secondary group-hover/sidebar-item:text-color-text-primary" : ""}`}>{label}</span>
+        {!isGroup && <BookmarkedIndicator href={href} className="ml-[8px]" />}
         {/* New Badge (Mobile) */}
         {item.isNew && isMobile && (
           <span className={`px-[10px] py-[5px] heading-xs mx-[10px] rounded-full bg-gradient-to-b from-[#FE5468] to-[#FFDF27] text-[rgb(var(--ui-active))] uppercase tracking-wide transition-opacity duration-100 ${showBadge ? "opacity-100" : "opacity-0"}`}>
@@ -159,7 +170,7 @@ const SidebarItem = memo(({ item, isOpen, onClose }: Props) => {
           className="md:pl-[5px] flex"
         >
           <div
-            className={`flex flex-1 overflow-hidden items-center w-full rounded-full md:rounded-r-none transition-colors duration-100 text-color-text-primary cursor-pointer relative ${isOpen ? 'hover:bg-color-ui-hover' : ''}`}
+            className={`group/sidebar-item flex flex-1 overflow-hidden items-center w-full rounded-full md:rounded-r-none transition-colors duration-100 text-color-text-primary cursor-pointer relative ${isOpen ? 'hover:bg-color-ui-hover' : ''} ${isActiveCollapsedGroup ? 'bg-color-ui-active' : ''}`}
             style={{
               height: '44px',
               minWidth: '38px',
@@ -194,7 +205,7 @@ const SidebarItem = memo(({ item, isOpen, onClose }: Props) => {
                 if (child.type === 'title') {
                   const section = child as SidebarSectionTitle;
                   return (
-                    <div key={`sec-${idx}`} className="p-[5px] whitespace-nowrap heading-caps-xs text-color-text-secondary">
+                    <div key={`sec-${idx}`} className="p-[5px] md:pl-[19px] whitespace-nowrap heading-caps-xs text-color-text-secondary">
                       {isOpen ? section.label.toUpperCase() : <span>&nbsp;</span>}
                     </div>
                   );
@@ -239,7 +250,7 @@ const SidebarItem = memo(({ item, isOpen, onClose }: Props) => {
         className="md:pl-[5px] flex"
       >
         <div
-          className={`flex items-center w-full rounded-full md:rounded-r-none h-[44px] pl-0 text-color-text-primary ${isOpen ? 'hover:bg-color-ui-hover' : ''} ${isActiveTopLink ? 'bg-color-ui-active text-color-text-primary' : ''}`}
+          className={`group/sidebar-item flex items-center w-full rounded-full md:rounded-r-none h-[44px] pl-0 text-color-text-primary ${isOpen ? 'hover:bg-color-ui-hover' : ''} ${isActiveTopLink ? 'bg-color-ui-active text-color-text-primary' : ''}`}
         >
           {RowContent}
         </div>

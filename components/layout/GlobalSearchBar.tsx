@@ -21,6 +21,7 @@ import { track } from '@/lib/tracking';
 import SharePopoverContent from './FloatingBar/SharePopoverContent';
 import MobileMenuWithSearch from './FloatingBar/MobileMenuWithSearch';
 import WorkWithUs from './WorkWithUs';
+import { useBookmarksHydrated, useBookmarksStore } from '@/lib/bookmarks/store';
 import NotificationButtonExpandable from './FloatingBar/NotificationButtonExpandable';
 import { useTheme } from 'next-themes';
 import { IS_PRODUCTION } from '@/lib/helpers';
@@ -311,6 +312,62 @@ export default function GlobalFloatingBar(props: GlobalFloatingBarProps = {}) {
 
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Desktop: hovering the search bar (nothing typed) opens the results panel with just bookmarks.
+  const bookmarksHydrated = useBookmarksHydrated();
+  const bookmarkCount = useBookmarksStore((s) => s.bookmarks.length);
+  // Pathname the hover preview was opened on. After navigating (e.g. clicking a bookmark) it no
+  // longer matches, so the preview closes and only reopens once the cursor leaves and comes back.
+  const [bookmarkPeekPath, setBookmarkPeekPath] = useState<string | null>(null);
+  const showBookmarkPeek =
+    !isMobile && !projectEditMode && bookmarksHydrated && bookmarkCount > 0 && !query.trim() && bookmarkPeekPath === pathname;
+
+  useEffect(() => {
+    if (isMobile) return;
+    const OPEN_DELAY_MS = 120;
+    const CLOSE_DELAY_MS = 300;
+    let frame = 0;
+    let openTimer: ReturnType<typeof setTimeout> | undefined;
+    let closeTimer: ReturnType<typeof setTimeout> | undefined;
+    const within = (x: number, y: number, el: Element | null | undefined) => {
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    };
+
+    const onMove = (e: MouseEvent) => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const container = searchContainerRef.current;
+        const over =
+          within(e.clientX, e.clientY, container) ||
+          within(e.clientX, e.clientY, container?.querySelector("[data-search-panel]"));
+
+        if (over) {
+          clearTimeout(closeTimer);
+          closeTimer = undefined;
+          // openTimer stays set while the cursor remains over the bar, so this fires once per visit
+          if (!openTimer) openTimer = setTimeout(() => setBookmarkPeekPath(window.location.pathname), OPEN_DELAY_MS);
+        } else {
+          clearTimeout(openTimer);
+          openTimer = undefined;
+          if (!closeTimer) closeTimer = setTimeout(() => {
+            closeTimer = undefined;
+            setBookmarkPeekPath(null);
+          }, CLOSE_DELAY_MS);
+        }
+      });
+    };
+
+    document.addEventListener("mousemove", onMove, { passive: true });
+    return () => {
+      document.removeEventListener("mousemove", onMove);
+      cancelAnimationFrame(frame);
+      clearTimeout(openTimer);
+      clearTimeout(closeTimer);
+    };
+  }, [isMobile]);
 
 
   // Effect for '/' and 'Escape' key press
@@ -675,7 +732,7 @@ export default function GlobalFloatingBar(props: GlobalFloatingBarProps = {}) {
                         showMore={showMore}
                         setShowMore={setShowMore}
                         showSearchContainer={false}
-                        showFilters={showInitialProjectEditTips || isSearchActive || Boolean(query.trim())}
+                        showFilters={showInitialProjectEditTips || isSearchActive || Boolean(query.trim()) || showBookmarkPeek}
                         hideClearButtonOnMobile={true}
                         onFocus={() => {
                           setShowInitialProjectEditTips(false);
@@ -888,7 +945,7 @@ const SearchContainer = ({ children }: { children: React.ReactNode }) => {
   // }
 
   return (
-    <div className="absolute bottom-[-5px] md:bottom-auto md:top-[-5px] left-0 w-full p-[5px] md:p-[5px] bg-color-bg-medium rounded-[32px] flex flex-col justify-start items-center">
+    <div data-search-panel className="absolute bottom-[-5px] md:bottom-auto md:top-[-5px] left-0 w-full p-[5px] md:p-[5px] bg-color-bg-medium rounded-[32px] flex flex-col justify-start items-center">
       {/* shadow box */}
       <div className="absolute bottom-0 left-0 right-0 bg-color-bg-medium rounded-b-[32px] z-[-1] pointer-events-none shadow-standard" style={{height: 'calc(100% - 75px)'}}></div>
       

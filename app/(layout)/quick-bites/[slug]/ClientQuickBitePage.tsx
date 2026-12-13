@@ -1,6 +1,7 @@
 "use client";
 
 import { notFound } from 'next/navigation';
+import BookmarkButton from "@/components/bookmarks/BookmarkButton";
 import Container from '@/components/layout/Container';
 import { GTPIcon } from '@/components/layout/GTPIcon';
 import { GTPIconName } from '@/icons/gtp-icon-names';
@@ -486,6 +487,9 @@ export default function ClientQuickBitePage({
                 >
                   {quickBiteWithChartTopics && quickBiteWithChartTopics.title}
                 </h1>
+                {quickBiteWithChartTopics?.title && (
+                  <BookmarkButton title={quickBiteWithChartTopics.title} icon="gtp-quick-bites" />
+                )}
               </div>
 
               {/* Author + date */}

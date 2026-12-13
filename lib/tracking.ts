@@ -35,3 +35,16 @@ declare global {
     dataLayer?: Record<string, unknown>[]
   }
 }
+
+/**
+ * Track an event to Vercel Analytics only. Vercel Analytics is cookieless and has no
+ * persistent per-user identifier, so events can't be tied back to an individual visitor.
+ * Use this for events whose params describe a user's personal choices (e.g. bookmarks),
+ * which must not reach GA/GTM where they would be linked to a client id.
+ */
+export function trackAnonymous(
+  event: string,
+  params: Record<string, string | number | boolean | null>
+): void {
+  vaTrack(event, params)
+}

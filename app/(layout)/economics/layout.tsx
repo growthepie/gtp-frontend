@@ -1,4 +1,5 @@
 import HorizontalScrollContainer from "@/components/HorizontalScrollContainer";
+import BookmarkButton from "@/components/bookmarks/BookmarkButton";
 import Container from "@/components/layout/Container";
 import Heading from "@/components/layout/Heading";
 import QuestionAnswer from "@/components/layout/QuestionAnswer";
@@ -57,6 +58,7 @@ export default async function Layout({
           <Heading className="heading-large-xl leading-snug " as="h1">
             {"Onchain Economics"}
           </Heading>
+          <BookmarkButton title="Onchain Economics" icon="gtp-metrics-economics" />
         </div>
         <div className="text-[14px] mb-[30px]">
           Ethereum ecosystem economics of Layer 2s. This page contains a breakdown by revenue, costs, and profit. Only onchain revenue and costs are considered in this analysis.

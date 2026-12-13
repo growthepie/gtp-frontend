@@ -38,6 +38,7 @@ const RelatedQuickBites: React.FC<RelatedQuickBitesProps> = ({ slug, isTopic = f
             title="Related Quick Bites"
             icon="gtp-quick-bites"
             as="h1"
+            bookmarkable={false}
         />
         ) : (
         <div className="flex flex-col gap-y-[10px]">
