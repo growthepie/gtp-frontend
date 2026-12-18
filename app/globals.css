@@ -193,13 +193,19 @@ html {
    mounted, it raises this inline to clear the header too. */
 @media (min-width: 768px) {
   html {
-    scroll-padding-top: 100px;
+    scroll-padding-top: calc(100px + var(--gtp-bookmark-bar));
   }
 }
 
 /* Where sticky elements stick: at the top of the screen on mobile (the floating bar is at
-   the bottom there), and 10px below the floating top bar (which ends at 84px) from md up. */
+   the bottom there), and 10px below the floating top bar (which ends at 84px) from md up.
+   --gtp-bookmark-bar is the height (plus gap) of the full-width bookmark bar below the top bar
+   while it is shown. GlobalSearchBar sets both inline on <html> then; --gtp-sticky-top has to stay a plain
+   px value because tooltipShared.ts parses it. */
 :root {
+  --gtp-bookmark-bar: 0px;
+  /* The part of it the side nav moves down by: 0 while the bar sits beside the side nav (">") */
+  --gtp-sidebar-bookmark-bar: 0px;
   --gtp-sticky-top: 0px;
 }
 
@@ -243,7 +249,7 @@ input:focus-visible {
   /* Your default theme */
   --background: white;
   --foreground: black;
-  --bg-mask-image-desktop: linear-gradient(to bottom, white 0, white 50px, transparent 100px);
+  --bg-mask-image-desktop: linear-gradient(to bottom, white 0, white calc(50px + var(--gtp-bookmark-bar)), transparent calc(100px + var(--gtp-bookmark-bar)));
   --bg-mask-image-mobile: linear-gradient(to top, white 0, white 250px, transparent 300px);
 }
 

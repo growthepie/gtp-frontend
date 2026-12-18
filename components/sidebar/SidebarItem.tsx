@@ -23,9 +23,11 @@ type Props = {
   item: SidebarMenuGroupType | SidebarLink;
   isOpen: boolean;
   onClose?: () => void;
+  /** Group only: show it as a single entry without its dropdown (Shift+3 for Chains) */
+  hideChildren?: boolean;
 };
 
-const SidebarItem = memo(({ item, isOpen, onClose }: Props) => {
+const SidebarItem = memo(({ item, isOpen, onClose, hideChildren = false }: Props) => {
   const pathname = usePathname();
   const isStale = useIsStaleSession();
   const isMobile = useUIStore((state) => state.isMobile);
@@ -38,10 +40,12 @@ const SidebarItem = memo(({ item, isOpen, onClose }: Props) => {
   const tooltipId = isGroup ? `group:${label}` : `link:${href}`;
   const isTooltipOpen = activeTooltipId === tooltipId;
 
-  const { setIsAnimating, setActiveGroup, activeGroup } = useSidebarContext();
-  const isExpanded = isGroup ? activeGroup === label : false;
-  // Grayscale this item's logo while a different group is expanded
-  const isDimmed = activeGroup !== null && !isExpanded;
+  const { setIsAnimating, setActiveGroup, activeGroup, isDimmingEnabled, isExpandAll, collapsedGroups, toggleGroupInExpandAll } =
+    useSidebarContext();
+  const isExpanded = isGroup && !hideChildren && (isExpandAll ? !collapsedGroups.has(label) : activeGroup === label);
+  // Grayscale this item while a different group is expanded (opt-in via the "?" shortcut)
+  const isDimmed =
+    isDimmingEnabled && !isExpandAll && activeGroup !== null && !isExpanded && !(hideChildren && activeGroup === label);
 
   const { refs, floatingStyles, context, middlewareData } = useFloating({
     open: isTooltipOpen,
@@ -92,7 +96,7 @@ const SidebarItem = memo(({ item, isOpen, onClose }: Props) => {
   const RowContent = (
     <>
       <div className={`relative flex items-center justify-center rounded-full size-[38px] min-w-[38px] transition-[filter] duration-200 ${isDimmed ? 'grayscale group-hover/sidebar-item:grayscale-0' : ''}`}>
-        <DropdownIcon size="lg" icon={icon} iconBackground="none" showArrow={isGroup} isOpen={isExpanded} contextMenuOptions={{ isLink: !isGroup }} disableAnimation={true} />
+        <DropdownIcon size="lg" icon={icon} iconBackground="none" showArrow={isGroup && !hideChildren} isOpen={isExpanded} contextMenuOptions={{ isLink: !isGroup }} disableAnimation={true} />
       </div>
       <div className={`flex-1 flex items-center overflow-hidden transition-opacity duration-200 whitespace-nowrap pl-[5px] ${isOpen ? 'opacity-100' : 'opacity-0'}`}>
         <span className={`heading-large-md whitespace-nowrap transition-colors duration-200 ${isDimmed ? "text-color-text-secondary group-hover/sidebar-item:text-color-text-primary" : ""}`}>{label}</span>
@@ -137,7 +141,7 @@ const SidebarItem = memo(({ item, isOpen, onClose }: Props) => {
         }}
       >
         <div className="flex items-center justify-center rounded-full size-[38px]">
-          <DropdownIcon size="lg" icon={icon} iconBackground="none" showArrow={isGroup} isOpen={isExpanded} contextMenuOptions={{ isLink: !isGroup }} disableAnimation={true} />
+          <DropdownIcon size="lg" icon={icon} iconBackground="none" showArrow={isGroup && !hideChildren} isOpen={isExpanded} contextMenuOptions={{ isLink: !isGroup }} disableAnimation={true} />
         </div>
         <div className="flex-1 flex items-center justify-between whitespace-nowrap pl-[5px] pr-[15px]">
           <span className="heading-large-md whitespace-nowrap">{label}</span>
@@ -149,6 +153,7 @@ const SidebarItem = memo(({ item, isOpen, onClose }: Props) => {
   // ---------- Render ----------
   if (isGroup) {
     const handleToggle = () => {
+      if (hideChildren) return;
       if (!isExpanded) {
         track("opened Sidebar Group", {
           item: label,
@@ -157,7 +162,9 @@ const SidebarItem = memo(({ item, isOpen, onClose }: Props) => {
         });
       }
       setIsAnimating(true);
-      setActiveGroup(isExpanded ? null : label);
+      // While every group is expanded ("!"), groups open and close independently
+      if (isExpandAll) toggleGroupInExpandAll(label);
+      else setActiveGroup(isExpanded ? null : label);
       setTimeout(() => setIsAnimating(false), 300);
     };
 
@@ -170,7 +177,7 @@ const SidebarItem = memo(({ item, isOpen, onClose }: Props) => {
           className="md:pl-[5px] flex"
         >
           <div
-            className={`group/sidebar-item flex flex-1 overflow-hidden items-center w-full rounded-full md:rounded-r-none transition-colors duration-100 text-color-text-primary cursor-pointer relative ${isOpen ? 'hover:bg-color-ui-hover' : ''} ${isActiveCollapsedGroup ? 'bg-color-ui-active' : ''}`}
+            className={`group/sidebar-item flex flex-1 overflow-hidden items-center w-full rounded-full md:rounded-r-none transition-colors duration-100 text-color-text-primary ${hideChildren ? '' : 'cursor-pointer'} relative ${isOpen ? 'hover:bg-color-ui-hover' : ''} ${isActiveCollapsedGroup ? 'bg-color-ui-active' : ''}`}
             style={{
               height: '44px',
               minWidth: '38px',
@@ -195,7 +202,7 @@ const SidebarItem = memo(({ item, isOpen, onClose }: Props) => {
         </FloatingPortal>
 
         {/* Children (rendered here) */}
-        {Array.isArray((item as SidebarMenuGroupType).children) && (
+        {!hideChildren && Array.isArray((item as SidebarMenuGroupType).children) && (
           <div
             className="overflow-hidden transition-[max-height] duration-300 ease-in-out"
             style={{ maxHeight: isExpanded ? childrenHeight : 0 }}

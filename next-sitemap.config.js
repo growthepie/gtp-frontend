@@ -79,6 +79,7 @@ const gtpMain = {
     "/blog",
     "/trackers/*",
     "/blockspace/*",
+    "/chain-list", // placeholder page
     "/economics",
     "/scroll",
     "/labels",

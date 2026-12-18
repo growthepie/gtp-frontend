@@ -251,7 +251,8 @@ export default function RootLayout({
                 // doesn't stop a flex item from growing to its content's min width
                 className="relative z-10 flex min-h-full min-w-0 flex-1 flex-col overflow-x-clip bg-inherit"
               >
-                <div className="relative min-h-full w-full">
+                {/* A single-row bookmark bar (29px incl. gap) fits above the content; only a taller one pushes it down */}
+                <div className="relative min-h-full w-full md:pt-[max(0px,calc(var(--gtp-bookmark-bar)-29px))]">
                   <Header />
                   <main className="z-10 mx-auto min-h-[calc(100vh-218px-56px)] w-full flex-1 pb-[165px] md:min-h-[calc(100vh-207px-80px)]">
                     {children}

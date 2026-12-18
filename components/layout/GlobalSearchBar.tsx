@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { GTP_BUTTON_INTERACTION_CLASSES } from '@/components/GTPComponents/ButtonComponents/GTPButton';
 import { useIsStaleSession } from '@/hooks/useIsStaleSession';
@@ -21,7 +21,9 @@ import { track } from '@/lib/tracking';
 import SharePopoverContent from './FloatingBar/SharePopoverContent';
 import MobileMenuWithSearch from './FloatingBar/MobileMenuWithSearch';
 import WorkWithUs from './WorkWithUs';
-import { useBookmarksHydrated, useBookmarksStore } from '@/lib/bookmarks/store';
+import { STICKY_TOP_CHANGE_EVENT } from './StickyHeader';
+import SearchBookmarks from '@/components/bookmarks/SearchBookmarks';
+import { useBookmarksVisible, useBookmarksStore } from '@/lib/bookmarks/store';
 import NotificationButtonExpandable from './FloatingBar/NotificationButtonExpandable';
 import { useTheme } from 'next-themes';
 import { IS_PRODUCTION } from '@/lib/helpers';
@@ -33,6 +35,40 @@ type GlobalFloatingBarProps = {
   onConnectWallet?: () => Promise<void> | void;
   onDisconnectWallet?: () => void;
 };
+
+/** Space between the top bar and the full-width bookmark bar floating below it */
+const BOOKMARK_BAR_GAP_PX = 5;
+/** Width of the side nav (components/sidebar/Sidebar) */
+const SIDEBAR_WIDTH_PX = { open: 237, collapsed: 51 };
+
+/**
+ * Backdrop mask while the bookmark bar sits beside the side nav (">"): the usual fade over the side
+ * nav column, and one extended by the bar's height (--gtp-bookmark-bar) only to the right of it.
+ * The backdrop's left edge is 2px left of the side nav.
+ */
+const getBesideNavBackdropMask = (sidebarWidthPx: number): React.CSSProperties => {
+  const fade = (extra: string) =>
+    `linear-gradient(to bottom, white 0, white calc(50px + ${extra}), transparent calc(100px + ${extra}))`;
+  const mask = {
+    image: `${fade("0px")}, ${fade("var(--gtp-bookmark-bar)")}`,
+    size: `100% 100%, calc(100% - ${2 + sidebarWidthPx}px) 100%`,
+    position: "left top, right top",
+  };
+  return {
+    maskImage: mask.image,
+    WebkitMaskImage: mask.image,
+    maskSize: mask.size,
+    WebkitMaskSize: mask.size,
+    maskPosition: mask.position,
+    WebkitMaskPosition: mask.position,
+    maskRepeat: "no-repeat",
+    WebkitMaskRepeat: "no-repeat",
+  };
+};
+
+/** How far below the bookmark bar the cursor still counts as near the top, which reveals the bar */
+const BOOKMARK_BAR_REVEAL_PX = 20;
+const BOOKMARK_BAR_HIDE_DELAY_MS = 300;
 
 export default function GlobalFloatingBar(props: GlobalFloatingBarProps = {}) {
   const {
@@ -314,13 +350,82 @@ export default function GlobalFloatingBar(props: GlobalFloatingBarProps = {}) {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Desktop: hovering the search bar (nothing typed) opens the results panel with just bookmarks.
-  const bookmarksHydrated = useBookmarksHydrated();
+  const bookmarksVisible = useBookmarksVisible();
   const bookmarkCount = useBookmarksStore((s) => s.bookmarks.length);
   // Pathname the hover preview was opened on. After navigating (e.g. clicking a bookmark) it no
   // longer matches, so the preview closes and only reopens once the cursor leaves and comes back.
   const [bookmarkPeekPath, setBookmarkPeekPath] = useState<string | null>(null);
   const showBookmarkPeek =
-    !isMobile && !projectEditMode && bookmarksHydrated && bookmarkCount > 0 && !query.trim() && bookmarkPeekPath === pathname;
+    !isMobile && !projectEditMode && bookmarksVisible && bookmarkCount > 0 && !query.trim() && bookmarkPeekPath === pathname;
+  // "panel": inside the search panel, on hover. "bar": a bar floating below the top bar,
+  // spanning its whole width including the side nav column. Its space is always reserved, but it
+  // only fades in while the cursor is near the top.
+  const bookmarksView = useUIContext((state) => state.bookmarksView);
+  const showBookmarkPanel = showBookmarkPeek && bookmarksView === "panel";
+  const showBookmarkBar = !isMobile && bookmarksVisible && bookmarksView === "bar";
+  const bookmarkBarRef = useRef<HTMLDivElement>(null);
+  // ">": the bar starts right of the side nav instead of spanning it, so the side nav stays put
+  const isBookmarkBarBesideNav = useUIContext((state) => state.bookmarksBarBesideNav);
+  const sidebarWidthPx = isSidebarOpen ? SIDEBAR_WIDTH_PX.open : SIDEBAR_WIDTH_PX.collapsed;
+
+  // Move the side nav (unless the bar is beside it), page content and sticky headers down by the
+  // height of the bookmark bar (see --gtp-bookmark-bar in globals.css)
+  useLayoutEffect(() => {
+    const bar = bookmarkBarRef.current;
+    if (!showBookmarkBar || !bar) return;
+    const root = document.documentElement;
+    const baseStickyTop = parseFloat(getComputedStyle(root).getPropertyValue("--gtp-sticky-top")) || 0;
+    const update = () => {
+      const height = bar.offsetHeight + BOOKMARK_BAR_GAP_PX;
+      root.style.setProperty("--gtp-bookmark-bar", `${height}px`);
+      root.style.setProperty("--gtp-sidebar-bookmark-bar", isBookmarkBarBesideNav ? "0px" : `${height}px`);
+      root.style.setProperty("--gtp-sticky-top", `${baseStickyTop + height}px`);
+      window.dispatchEvent(new Event(STICKY_TOP_CHANGE_EVENT));
+    };
+    update();
+    const resizeObserver = new ResizeObserver(update);
+    resizeObserver.observe(bar);
+    return () => {
+      resizeObserver.disconnect();
+      root.style.removeProperty("--gtp-bookmark-bar");
+      root.style.removeProperty("--gtp-sidebar-bookmark-bar");
+      root.style.removeProperty("--gtp-sticky-top");
+      window.dispatchEvent(new Event(STICKY_TOP_CHANGE_EVENT));
+    };
+  }, [showBookmarkBar, isBookmarkBarBesideNav]);
+
+  const [isCursorNearTop, setIsCursorNearTop] = useState(false);
+  useEffect(() => {
+    if (!showBookmarkBar) return;
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleHide = () => {
+      if (hideTimer) return;
+      hideTimer = setTimeout(() => {
+        hideTimer = undefined;
+        setIsCursorNearTop(false);
+      }, BOOKMARK_BAR_HIDE_DELAY_MS);
+    };
+    const onMove = (e: MouseEvent) => {
+      const bar = bookmarkBarRef.current;
+      if (!bar) return;
+      if (e.clientY > bar.getBoundingClientRect().bottom + BOOKMARK_BAR_REVEAL_PX) {
+        scheduleHide();
+        return;
+      }
+      clearTimeout(hideTimer);
+      hideTimer = undefined;
+      setIsCursorNearTop(true);
+    };
+
+    document.addEventListener("mousemove", onMove, { passive: true });
+    document.documentElement.addEventListener("mouseleave", scheduleHide);
+    return () => {
+      document.removeEventListener("mousemove", onMove);
+      document.documentElement.removeEventListener("mouseleave", scheduleHide);
+      clearTimeout(hideTimer);
+      setIsCursorNearTop(false);
+    };
+  }, [showBookmarkBar]);
 
   useEffect(() => {
     if (isMobile) return;
@@ -611,11 +716,22 @@ export default function GlobalFloatingBar(props: GlobalFloatingBarProps = {}) {
     <>
       <div className={`fixed z-global-search-backdrop bottom-[-200px] md:bottom-auto md:top-[0px] w-full max-w-[1920px] px-0 md:px-[13px] md:-mx-[5px] transition-[margin] duration-sidebar ease-sidebar flex justify-center`}>
 
-        <div className="bg-color-bg-main z-[-1] relative bottom-0 top-0 md:bottom-auto md:top-0 left-0 right-0 h-[300px] md:h-[100px] overflow-hidden pointer-events-none sidebar-bg-mask">
+        <div
+          className="bg-color-bg-main z-[-1] relative bottom-0 top-0 md:bottom-auto md:top-0 left-0 right-0 h-[300px] md:h-[calc(100px+var(--gtp-bookmark-bar))] overflow-hidden pointer-events-none sidebar-bg-mask"
+          style={showBookmarkBar && isBookmarkBarBesideNav ? getBesideNavBackdropMask(sidebarWidthPx) : undefined}
+        >
           <div className="background-gradient-group">
             <div className="background-gradient-yellow"></div>
             <div className="background-gradient-green"></div>
           </div>
+          {/* Keeps the side nav's background continuous up to the top bar while space is reserved for the
+              bookmark bar. Being part of this masked backdrop, it fades out over the side nav without a
+              visible edge. Starts behind the middle of the top bar; same left and width as components/sidebar/Sidebar. */}
+          {showBookmarkBar && !isBookmarkBarBesideNav && (
+            <div
+              className={`absolute top-[57px] bottom-0 left-[2px] bg-color-bg-default transition-[width] duration-300 ease-sidebar ${isSidebarOpen ? "w-[237px]" : "w-[51px]"}`}
+            />
+          )}
         </div>
       </div>
       {isMobile && isSearchActive && !isMobileMenuPopoverOpen && (
@@ -647,7 +763,8 @@ export default function GlobalFloatingBar(props: GlobalFloatingBarProps = {}) {
       <div className={`fixed z-global-search bottom-0 md:bottom-auto md:top-[0px] left-0 right-0 flex justify-center w-full pointer-events-none pb-[30px] md:pb-0 md:pt-[30px]`}>
         <div className="w-full max-w-[1920px] px-[20px] md:px-[30px]">
           <FloatingBarContainer className='p-[5px] md:p-[5px] md:pl-[6px] md:py-[5px] !rounded-[27px]'>
-            <div className='w-full flex flex-col md:flex-row'>
+            {/* md:z-10 keeps the open search panel above the bookmark bar */}
+            <div className='w-full flex flex-col md:flex-row md:z-10'>
               <MobileMenuWithSearch
                 isOpen={isMobileMenuPopoverOpen}
                 onClose={handleMobileMenuClose}
@@ -732,7 +849,7 @@ export default function GlobalFloatingBar(props: GlobalFloatingBarProps = {}) {
                         showMore={showMore}
                         setShowMore={setShowMore}
                         showSearchContainer={false}
-                        showFilters={showInitialProjectEditTips || isSearchActive || Boolean(query.trim()) || showBookmarkPeek}
+                        showFilters={showInitialProjectEditTips || isSearchActive || Boolean(query.trim()) || showBookmarkPanel}
                         hideClearButtonOnMobile={true}
                         onFocus={() => {
                           setShowInitialProjectEditTips(false);
@@ -853,6 +970,27 @@ export default function GlobalFloatingBar(props: GlobalFloatingBarProps = {}) {
               </div>
             </div>
           </FloatingBarContainer>
+          {showBookmarkBar && (
+            <div
+              ref={bookmarkBarRef}
+              className="transition-[margin] duration-300 ease-sidebar"
+              style={{
+                marginTop: BOOKMARK_BAR_GAP_PX,
+                // The side nav starts 10px in from the top bar's left edge
+                marginLeft: isBookmarkBarBesideNav ? 10 + sidebarWidthPx + BOOKMARK_BAR_GAP_PX : 0,
+              }}
+            >
+              {/* px keeps the label and chips lined up with the side nav and search bar */}
+              {/* focus-within: also reveal it for keyboard users */}
+              <FloatingBarContainer
+                className={`!py-0 !pl-[6px] !pr-[5px] !rounded-[22px] !bg-color-bg-default/75 transition-opacity duration-200 focus-within:!opacity-100 ${isCursorNearTop ? "opacity-100" : "opacity-0 !pointer-events-none"}`}
+              >
+                <div className="w-full max-h-[30vh] overflow-y-auto scrollbar-none">
+                  <SearchBookmarks variant="bar" />
+                </div>
+              </FloatingBarContainer>
+            </div>
+          )}
         </div>
       </div>
     </>

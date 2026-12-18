@@ -2,6 +2,9 @@
 
 import { CSSProperties, ReactNode, Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 
+/** Dispatched on window when --gtp-sticky-top changes without a resize (see GlobalSearchBar) */
+export const STICKY_TOP_CHANGE_EVENT = "gtp:sticky-top-change";
+
 // gap between a sticky header and one stacked below it
 const STACK_GAP = 10;
 
@@ -150,12 +153,14 @@ export default function StickyHeader({
     if (panel) resizeObserver.observe(panel);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", measure);
+    window.addEventListener(STICKY_TOP_CHANGE_EVENT, measure);
     measure();
 
     return () => {
       resizeObserver.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", measure);
+      window.removeEventListener(STICKY_TOP_CHANGE_EVENT, measure);
       if (frame) cancelAnimationFrame(frame);
       if (!stacked) parent?.style.removeProperty("--gtp-sticky-stack");
       stuckBottoms.delete(el);

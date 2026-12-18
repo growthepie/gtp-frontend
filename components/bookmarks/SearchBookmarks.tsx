@@ -5,7 +5,8 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Icon } from "@iconify/react";
 import { GTPIcon } from "@/components/layout/GTPIcon";
-import { Bookmark, useBookmarksHydrated, useBookmarksStore } from "@/lib/bookmarks/store";
+import { useUIStore } from "@/contexts/UIContext";
+import { Bookmark, useBookmarksVisible, useBookmarksStore } from "@/lib/bookmarks/store";
 import { trackAnonymous } from "@/lib/tracking";
 
 type Group = { name: string; icon?: Bookmark["groupIcon"]; items: Bookmark[] };
@@ -88,8 +89,54 @@ const bookmarkIcon = (
  */
 const PANEL_CHROME_PX = 10 + 35 + 170 + 10 + 4;
 
+/**
+ * "bar" variant (full width of the top bar): width of the label column, leaving roughly 15px
+ * between the label and the first chip. Group rows fit the longest group name ("Data Availability").
+ */
+const BAR_LABEL_PX = { open: 142, openGroup: 158, collapsed: 55 };
+const BAR_PADDING_RIGHT_PX = 15;
+
+type Variant = "panel" | "bar";
+
+// A single row is 24px tall, so the bar fits in the space that is already free between the top bar
+// and the first side nav item (see the top padding in components/sidebar/Sidebar).
+const barSectionClasses = "flex flex-col py-[2px] pr-[15px] gap-y-[4px] text-[10px]";
 const sectionClasses = "flex flex-col pt-[10px] pb-[15px] pl-[10px] pr-[25px] gap-y-[15px] text-[10px]";
 const rowClasses = "flex flex-col md:flex-row gap-x-[10px] gap-y-[10px] items-start";
+
+/**
+ * Whether the "bar" variant's label column shows its text: it follows the side nav while lined up
+ * with it, and always does while the bar sits beside the side nav (">").
+ */
+function useIsBarLabelWide() {
+  const isSidebarOpen = useUIStore((s) => s.isSidebarOpen);
+  const isBesideNav = useUIStore((s) => s.bookmarksBarBesideNav);
+  return isSidebarOpen || isBesideNav;
+}
+
+type BarLabelProps = { icon: React.ReactNode; label: string; isMain?: boolean };
+
+/**
+ * Label column of the "bar" variant, lined up with the side nav's icons and labels.
+ * `isMain` matches the text size of the side nav's sub items; group names are one size smaller.
+ */
+function BarLabel({ icon, label, isMain = false }: BarLabelProps) {
+  const isWide = useIsBarLabelWide();
+  return (
+    <div
+      className="flex shrink-0 items-center gap-x-[12px] h-[20px] pl-[16px] overflow-hidden transition-[width] duration-sidebar ease-sidebar"
+      style={{ width: BAR_LABEL_PX[!isWide ? "collapsed" : isMain ? "open" : "openGroup"] }}
+      title={label}
+    >
+      <div className="flex shrink-0 items-center justify-center w-[24px] h-[20px]">{icon}</div>
+      <span
+        className={`${isMain ? "heading-large-xs" : "heading-large-xxs"} whitespace-nowrap text-color-text-primary transition-opacity duration-sidebar ${isWide ? "opacity-100" : "opacity-0"}`}
+      >
+        {label}
+      </span>
+    </div>
+  );
+}
 
 /** Label column matching the search result buckets: icon, name (120px), dot. */
 function RowLabel({ icon, label, showDot = true }: { icon: React.ReactNode; label: string; showDot?: boolean }) {
@@ -109,9 +156,20 @@ function RowLabel({ icon, label, showDot = true }: { icon: React.ReactNode; labe
  * come from the user's browser only (see lib/bookmarks/store). If they fit on one row
  * they show as a single "Bookmarks" row; otherwise they are split into one row per main
  * menu group, like search result buckets. Chips and groups can be dragged to reorder.
+ *
+ * variant "panel" sits inside the search panel; "bar" spans the whole top bar, with the
+ * labels in the side nav column.
  */
-export default function SearchBookmarks({ onNavigate }: { onNavigate?: () => void }) {
-  const hydrated = useBookmarksHydrated();
+export default function SearchBookmarks({
+  onNavigate,
+  variant = "panel",
+}: {
+  onNavigate?: () => void;
+  variant?: Variant;
+}) {
+  const isBar = variant === "bar";
+  const isBarLabelWide = useIsBarLabelWide();
+  const visible = useBookmarksVisible();
   const bookmarks = useBookmarksStore((s) => s.bookmarks);
   const setBookmarks = useBookmarksStore((s) => s.setBookmarks);
   const remove = useBookmarksStore((s) => s.remove);
@@ -129,12 +187,16 @@ export default function SearchBookmarks({ onNavigate }: { onNavigate?: () => voi
   // - the room for it is derived from the search panel, which is always visible as the search
   //   bar. Its width already reflects whether the side nav is expanded or collapsed, and a
   //   ResizeObserver keeps it current through the sidebar transition and window resizes.
+  // The "bar" variant is only mounted while visible, so its own width can be used directly.
   useLayoutEffect(() => {
-    const panel = rootRef.current?.closest("[data-search-panel]");
+    const panel = isBar ? rootRef.current : rootRef.current?.closest("[data-search-panel]");
     const measure = measureRef.current;
     if (!panel || !measure) return;
+    const chrome = isBar
+      ? (isBarLabelWide ? BAR_LABEL_PX.open : BAR_LABEL_PX.collapsed) + BAR_PADDING_RIGHT_PX
+      : PANEL_CHROME_PX;
     const check = () => {
-      const available = panel.getBoundingClientRect().width - PANEL_CHROME_PX;
+      const available = panel.getBoundingClientRect().width - chrome;
       setIsGrouped(measure.scrollWidth > available);
     };
     check();
@@ -142,7 +204,7 @@ export default function SearchBookmarks({ onNavigate }: { onNavigate?: () => voi
     ro.observe(panel);
     ro.observe(measure);
     return () => ro.disconnect();
-  }, [bookmarks, hydrated]);
+  }, [bookmarks, visible, isBar, isBarLabelWide]);
 
   const flat = useDragReorder(bookmarks, (b) => b.id, setBookmarks);
   const groupDrag = useDragReorder(
@@ -170,7 +232,22 @@ export default function SearchBookmarks({ onNavigate }: { onNavigate?: () => voi
     [remove],
   );
 
-  if (!hydrated || bookmarks.length === 0) return null;
+  if (!visible) return null;
+  if (bookmarks.length === 0) {
+    if (!isBar) return null;
+    return (
+      <div className={barSectionClasses}>
+        <div className="flex items-center">
+          <BarLabel icon={bookmarkIcon} label="Bookmarks" isMain />
+          <span className="text-xs text-color-text-secondary">
+            Use the bookmark icon next to a page title to add it here.
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  const rowClass = isBar ? "flex items-start" : rowClasses;
 
   return (
     // data-search-bookmarks: focus in here doesn't switch the search panel into "search in use"
@@ -190,14 +267,18 @@ export default function SearchBookmarks({ onNavigate }: { onNavigate?: () => voi
         document.body,
       )}
 
-      <div className={sectionClasses}>
+      <div className={isBar ? barSectionClasses : sectionClasses}>
         {!isGrouped ? (
-          <div className={rowClasses}>
-            <RowLabel icon={bookmarkIcon} label="Bookmarks" />
+          <div className={rowClass}>
+            {isBar ? (
+              <BarLabel icon={bookmarkIcon} label="Bookmarks" isMain />
+            ) : (
+              <RowLabel icon={bookmarkIcon} label="Bookmarks" />
+            )}
             <div className="flex flex-wrap gap-[5px] flex-1 min-w-0" role="toolbar" aria-label="Bookmarks">
               {bookmarks.map((b) => (
                 <div key={b.id} {...flat.itemProps(b)} className={dragItemClasses}>
-                  <BookmarkChip bookmark={b} draggingRef={flat.draggingRef} onOpen={onOpen} onRemove={onRemove} />
+                  <BookmarkChip compact={isBar} bookmark={b} draggingRef={flat.draggingRef} onOpen={onOpen} onRemove={onRemove} />
                 </div>
               ))}
             </div>
@@ -205,13 +286,22 @@ export default function SearchBookmarks({ onNavigate }: { onNavigate?: () => voi
         ) : (
           <>
             {/* Section heading when split into group rows */}
-            <RowLabel icon={bookmarkIcon} label="Bookmarks" showDot={false} />
+            {isBar ? (
+              <BarLabel icon={bookmarkIcon} label="Bookmarks" isMain />
+            ) : (
+              <RowLabel icon={bookmarkIcon} label="Bookmarks" showDot={false} />
+            )}
             {groups.map((g) => (
-              <div key={g.name} {...groupDrag.itemProps(g)} className={`${rowClasses} ${dragItemClasses}`}>
+              <div key={g.name} {...groupDrag.itemProps(g)} className={`${rowClass} ${dragItemClasses}`}>
                 <div className="cursor-grab active:cursor-grabbing" title="Drag to reorder groups">
-                  <RowLabel icon={g.icon ? <GTPIcon icon={g.icon} size="md" /> : null} label={g.name} />
+                  {isBar ? (
+                    <BarLabel icon={g.icon ? <GTPIcon icon={g.icon} size="sm" /> : null} label={g.name} />
+                  ) : (
+                    <RowLabel icon={g.icon ? <GTPIcon icon={g.icon} size="md" /> : null} label={g.name} />
+                  )}
                 </div>
                 <GroupChips
+                  compact={isBar}
                   group={g}
                   onReorder={(items) => reorderWithinGroup(g.name, items)}
                   onOpen={onOpen}
@@ -227,11 +317,13 @@ export default function SearchBookmarks({ onNavigate }: { onNavigate?: () => voi
 }
 
 function GroupChips({
+  compact,
   group,
   onReorder,
   onOpen,
   onRemove,
 }: {
+  compact?: boolean;
   group: Group;
   onReorder: (items: Bookmark[]) => void;
   onOpen: ChipProps["onOpen"];
@@ -242,7 +334,7 @@ function GroupChips({
     <div className="flex flex-wrap gap-[5px] flex-1 min-w-0" role="group" aria-label={`${group.name} bookmarks`}>
       {group.items.map((b) => (
         <div key={b.id} {...itemProps(b)} className={dragItemClasses}>
-          <BookmarkChip bookmark={b} draggingRef={draggingRef} onOpen={onOpen} onRemove={onRemove} />
+          <BookmarkChip compact={compact} bookmark={b} draggingRef={draggingRef} onOpen={onOpen} onRemove={onRemove} />
         </div>
       ))}
     </div>
@@ -264,15 +356,17 @@ function ChipBody({ bookmark }: { bookmark: Bookmark }) {
 }
 
 type ChipProps = {
+  /** Shorter chip for the full-width bar */
+  compact?: boolean;
   bookmark: Bookmark;
   draggingRef: React.RefObject<boolean>;
   onOpen: (bookmark: Bookmark) => void;
   onRemove: (bookmark: Bookmark) => void;
 };
 
-function BookmarkChip({ bookmark, draggingRef, onOpen, onRemove }: ChipProps) {
+function BookmarkChip({ compact = false, bookmark, draggingRef, onOpen, onRemove }: ChipProps) {
   return (
-    <div className={chipClasses}>
+    <div className={`${chipClasses} ${compact ? "!h-[20px]" : ""}`}>
       <Link
         href={bookmark.url}
         draggable={false}

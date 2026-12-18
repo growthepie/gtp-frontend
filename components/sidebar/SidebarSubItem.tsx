@@ -25,9 +25,11 @@ type Props = {
   isParentExpanded: boolean;
   groupLabel?: string;
   onClose?: () => void;
+  /** Replaces the default click tracking (e.g. anonymous tracking for bookmarks) */
+  onTrackClick?: () => void;
 };
 
-const SidebarSubItem = ({ item, isOpen, isParentExpanded, groupLabel, onClose }: Props) => {
+const SidebarSubItem = ({ item, isOpen, isParentExpanded, groupLabel, onClose, onTrackClick }: Props) => {
   const isStale = useIsStaleSession();
   const { href, icon, label } = item;
   // console.log('item', item);
@@ -138,6 +140,11 @@ const SidebarSubItem = ({ item, isOpen, isParentExpanded, groupLabel, onClose }:
         prefetch={isStale ? false : undefined}
         className={``}
         onClick={() => {
+          if (onTrackClick) {
+            onTrackClick();
+            onClose?.();
+            return;
+          }
           track("clicked Sidebar Item", {
             item: groupLabel ? `${groupLabel} > ${label}` : label,
             location: isMobile ? "mobile sidebar" : "desktop sidebar",

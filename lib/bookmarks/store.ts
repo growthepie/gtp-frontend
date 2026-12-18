@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { GTPIconName } from "@/icons/gtp-icon-names";
+import { useUIStore } from "@/contexts/UIContext";
 
 /**
  * Bookmarks live only in the user's browser (localStorage). Nothing about which
@@ -82,4 +83,11 @@ export function useBookmarksHydrated() {
   }, []);
 
   return useSyncExternalStore(subscribeHydration, getHydrated, getServerHydrated);
+}
+
+/** True when bookmark UI should render: bookmarks are loaded and switched on with the "|" shortcut. */
+export function useBookmarksVisible() {
+  const hydrated = useBookmarksHydrated();
+  const showBookmarks = useUIStore((state) => state.showBookmarks);
+  return hydrated && showBookmarks;
 }

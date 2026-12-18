@@ -1,4 +1,4 @@
-import { toPng } from "html-to-image";
+import { toBlob, toPng } from "html-to-image";
 
 // 1x1 transparent GIF used as placeholder for images that fail to load
 const TRANSPARENT_PIXEL =
@@ -361,6 +361,70 @@ export function prewarmSnapshotFonts(): () => void {
   };
 }
 
+type SnapshotOverrides = {
+  width?: number;
+  height?: number;
+  /** Extra inline styles for the cloned root element */
+  style?: Partial<CSSStyleDeclaration>;
+};
+
+/** Builds the html-to-image options shared by every snapshot (fonts, pixel ratio, exclusions). */
+async function buildSnapshotOptions(element: HTMLElement, overrides: SnapshotOverrides = {}) {
+  // Ensure all fonts are fully loaded before capturing
+  await waitForSnapshotFonts();
+
+  // Let the browser finish any pending layout/paint work
+  await new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
+
+  const fontEmbedCSS = await buildFontEmbedCSS();
+  const baseDevicePixelRatio = Math.max(window.devicePixelRatio || 1, 1);
+  const screenshotPixelRatio = Math.min(
+    baseDevicePixelRatio * SCREENSHOT_PIXEL_RATIO_MULTIPLIER,
+    SCREENSHOT_PIXEL_RATIO_MAX,
+  );
+
+  return {
+    width: overrides.width,
+    height: overrides.height,
+    pixelRatio: screenshotPixelRatio,
+    backgroundColor: resolveBackgroundColor(element),
+    imagePlaceholder: TRANSPARENT_PIXEL,
+    fontEmbedCSS,
+    style: {
+      animation: "none",
+      transition: "none",
+      ...readSnapshotFontVariables(),
+      ...overrides.style,
+    },
+    filter: (node: Node) => {
+      if (node instanceof HTMLElement) {
+        return node.dataset.screenshotExclude !== "true";
+      }
+      return true;
+    },
+  };
+}
+
+/**
+ * Renders the given DOM element to a PNG blob, e.g. to put on the clipboard. See
+ * downloadElementAsImage for how elements are captured. `overrides` can resize the capture and
+ * restyle the cloned root (for example to render a scroll container at its full height).
+ */
+export async function captureElementAsPngBlob(
+  element: HTMLElement,
+  overrides?: SnapshotOverrides,
+): Promise<Blob | null> {
+  const options = await buildSnapshotOptions(element, overrides);
+  const restoreSubpixelRings = patchSubpixelTailwindRingsForSnapshot(element);
+  try {
+    return await toBlob(element, options);
+  } finally {
+    restoreSubpixelRings();
+  }
+}
+
 /**
  * Downloads the given DOM element as a PNG image.
  *
@@ -377,39 +441,7 @@ export async function downloadElementAsImage(
 ): Promise<void> {
   if (typeof window === "undefined") return;
 
-  // Ensure all fonts are fully loaded before capturing
-  await waitForSnapshotFonts();
-
-  // Let the browser finish any pending layout/paint work
-  await new Promise<void>((resolve) =>
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-  );
-
-  const fontEmbedCSS = await buildFontEmbedCSS();
-  const baseDevicePixelRatio = Math.max(window.devicePixelRatio || 1, 1);
-  const screenshotPixelRatio = Math.min(
-    baseDevicePixelRatio * SCREENSHOT_PIXEL_RATIO_MULTIPLIER,
-    SCREENSHOT_PIXEL_RATIO_MAX,
-  );
-
-  const options = {
-    pixelRatio: screenshotPixelRatio,
-    backgroundColor: resolveBackgroundColor(element),
-    imagePlaceholder: TRANSPARENT_PIXEL,
-    fontEmbedCSS,
-    style: {
-      animation: "none",
-      transition: "none",
-      ...readSnapshotFontVariables(),
-    },
-    filter: (node: Node) => {
-      if (node instanceof HTMLElement) {
-        return node.dataset.screenshotExclude !== "true";
-      }
-      return true;
-    },
-  };
-
+  const options = await buildSnapshotOptions(element);
   const restoreSubpixelRings = patchSubpixelTailwindRingsForSnapshot(element);
   let dataUrl: string | null = null;
   try {

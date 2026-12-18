@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { debounce } from "lodash";
 import { create } from "zustand";
+import { useKeyShortcut } from "@/hooks/useKeyShortcut";
 
 export const MOBILE_BREAKPOINT = 768;
 export const SIDEBAR_OPEN_BREAKPOINT = 1440;
@@ -61,6 +62,15 @@ export type UIState = {
   setProjectEditMode: (value: Updater<boolean>) => void;
   searchBarCaptureActive: boolean;
   setSearchBarCaptureActive: (value: Updater<boolean>) => void;
+  /** Whether any bookmark UI is shown (toggled with "|") */
+  showBookmarks: boolean;
+  toggleBookmarks: () => void;
+  /** "panel": bookmarks open under the search bar. "bar": they span the whole top bar. Switched with "\" */
+  bookmarksView: "panel" | "bar";
+  switchBookmarksView: () => void;
+  /** Full-width bookmark bar starts right of the side nav instead of spanning it. Toggled with ">" */
+  bookmarksBarBesideNav: boolean;
+  toggleBookmarksBarBesideNav: () => void;
 };
 
 const getInitialSidebarOpen = () => {
@@ -150,6 +160,29 @@ export const useUIStore = create<UIState>((set) => ({
     set((state) => ({
       searchBarCaptureActive: resolveState(value, state.searchBarCaptureActive),
     })),
+  showBookmarks: false,
+  toggleBookmarks: () =>
+    set((state) => ({
+      showBookmarks: !state.showBookmarks,
+    })),
+  bookmarksView: "panel",
+  // While bookmarks are hidden, this turns them on in the full-width view
+  switchBookmarksView: () =>
+    set((state) => ({
+      showBookmarks: true,
+      bookmarksView: state.showBookmarks && state.bookmarksView === "bar" ? "panel" : "bar",
+    })),
+  bookmarksBarBesideNav: false,
+  // While the bar isn't shown, this shows it, already moved beside the side nav
+  toggleBookmarksBarBesideNav: () =>
+    set((state) => {
+      const isBarShown = state.showBookmarks && state.bookmarksView === "bar";
+      return {
+        showBookmarks: true,
+        bookmarksView: "bar",
+        bookmarksBarBesideNav: isBarShown ? !state.bookmarksBarBesideNav : true,
+      };
+    }),
 }));
 
 const defaultSelector = (state: UIState) => state;
@@ -177,6 +210,16 @@ export const UIContextProvider = ({ children }: ProviderProps) => {
   const setIsResizing = useUIStore((state) => state.setIsResizing);
   const setIsSidebarAnimating = useUIStore((state) => state.setIsSidebarAnimating);
   const isSidebarOpen = useUIStore((state) => state.isSidebarOpen);
+
+  // "|" shows/hides all bookmark functionality
+  const toggleBookmarks = useUIStore((state) => state.toggleBookmarks);
+  useKeyShortcut("|", toggleBookmarks);
+  // "\" switches between the search panel and full-width bookmark views
+  const switchBookmarksView = useUIStore((state) => state.switchBookmarksView);
+  useKeyShortcut("\\", switchBookmarksView);
+  // ">" moves the full-width bookmark bar beside the side nav, or back across it
+  const toggleBookmarksBarBesideNav = useUIStore((state) => state.toggleBookmarksBarBesideNav);
+  useKeyShortcut(">", toggleBookmarksBarBesideNav);
 
   const isFirstRender = useRef(true);
   const resizeTimeoutRef = useRef<NodeJS.Timeout | null>(null);

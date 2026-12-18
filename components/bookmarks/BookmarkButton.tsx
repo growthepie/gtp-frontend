@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { Icon } from "@iconify/react";
 import { GTPIconName } from "@/icons/gtp-icon-names";
 import { GTP_BUTTON_INTERACTION_CLASSES } from "@/components/GTPComponents/ButtonComponents/GTPButton";
-import { useBookmarksHydrated, useBookmarksStore } from "@/lib/bookmarks/store";
+import { useBookmarksVisible, useBookmarksStore } from "@/lib/bookmarks/store";
 import { getBookmarkGroup } from "@/lib/bookmarks/resolve";
 import { trackAnonymous } from "@/lib/tracking";
 
@@ -17,12 +17,12 @@ type Props = {
 /** Desktop-only toggle shown next to a page title. Bookmarks are stored in the user's browser only. */
 export default function BookmarkButton({ title, icon, className = "" }: Props) {
   const pathname = usePathname();
-  const hydrated = useBookmarksHydrated();
+  const visible = useBookmarksVisible();
   const isBookmarked = useBookmarksStore((s) => s.bookmarks.some((b) => b.path === pathname));
   const add = useBookmarksStore((s) => s.add);
   const removeByPath = useBookmarksStore((s) => s.removeByPath);
 
-  if (!pathname || pathname === "/" || !hydrated) return null;
+  if (!pathname || pathname === "/" || !visible) return null;
 
   const handleClick = () => {
     const { group, groupIcon } = getBookmarkGroup(pathname);

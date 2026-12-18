@@ -2159,7 +2159,9 @@ const Filters = ({ showMore, setShowMore }: { showMore: { [key: string]: boolean
   const showBothRecentSections = showRecentSearches && showRecentResults;
   // Bookmarks only show when the panel is opened by hovering the search bar,
   // i.e. before the search is in use (input not focused, nothing typed).
-  const showBookmarks = !isMobile && !memoizedQuery && !isSearchInputFocused;
+  // In the "bar" view they are rendered by GlobalSearchBar across the whole top bar instead.
+  const bookmarksView = useUIContext((state) => state.bookmarksView);
+  const showBookmarks = bookmarksView === "panel" && !isMobile && !memoizedQuery && !isSearchInputFocused;
   // Don't dispatch "clearSearchOrClose" here: its delayed close does a replaceState with the
   // old pathname, which reverts the bookmark navigation. The hover preview closes on navigation.
   const handleBookmarkNavigate = useCallback(() => {
