@@ -1,5 +1,5 @@
-export const dataTermsLastUpdated = "June 2, 2026";
-export const dataTermsLastUpdatedIso = "2026-06-02";
+export const dataTermsLastUpdated = "December 24, 2026";
+export const dataTermsLastUpdatedIso = "2026-12-24";
 
 export type DataTermsSection = {
   title: string;
@@ -16,10 +16,10 @@ export const dataTermsSections: DataTermsSection[] = [
     ],
   },
   {
-    title: "Open Use With Attribution",
+    title: "Non-Commercial Use With Attribution",
     paragraphs: [
-      "Unless otherwise stated, growthepie data is copyright or database-right protected material of orbal GmbH / growthepie where protectable, and may be used, shared, and adapted under the Creative Commons Attribution 4.0 International license: https://creativecommons.org/licenses/by/4.0/.",
-      "You may use the data for research, journalism, dashboards, applications, reports, models, and commercial or non-commercial products, provided that you give appropriate credit and do not imply that growthepie endorses you or your use.",
+      "Unless otherwise stated, growthepie data is copyright or database-right protected material of orbal GmbH / growthepie where protectable, and may be used, shared, and adapted for non-commercial purposes under the Creative Commons Attribution-NonCommercial 4.0 International license: https://creativecommons.org/licenses/by-nc/4.0/.",
+      "You may use the data for research, education, and non-commercial dashboards, applications, reports, and models, provided that you give appropriate credit and do not imply that growthepie endorses you or your use. In addition, journalists and news organizations may cite our data and show our charts in their reporting with attribution, including in commercial publications.",
     ],
     bullets: [
       "Preferred attribution: Source: growthepie, https://www.growthepie.com.",
@@ -27,6 +27,14 @@ export const dataTermsSections: DataTermsSection[] = [
       "For API-backed products: include a source note in your documentation, data source list, footer, or another reasonable location.",
       "Where practical, link to the relevant growthepie page, chart, API endpoint, or https://www.growthepie.com.",
       "If you modify, transform, or combine the data, make that clear where it matters for interpretation.",
+    ],
+  },
+  {
+    title: "Commercial Use",
+    paragraphs: [
+      "Commercial use requires our prior written permission. This includes using growthepie data in paid products or features, in services that charge per call or by subscription, and reselling or redistributing the data as part of a commercial offering.",
+      "We plan to introduce a paid plan for commercial use in January 2027. We will publish the details on this page once they are final.",
+      "If you use growthepie data commercially, or would like to, feel free to reach out to Matthias at matthias@orbal-analytics.com. Please tell us which data you need, how often you would refresh it, and how your customers would access it.",
     ],
   },
   {
@@ -40,7 +48,7 @@ export const dataTermsSections: DataTermsSection[] = [
     title: "API Access and Fair Use",
     paragraphs: [
       "Public API access is provided to support open research, builders, ecosystem analysis, and community tools. We may apply rate limits, caching, access controls, or other technical measures to keep the service reliable.",
-      "Do not use the API or website in a way that degrades availability, bypasses limits, probes security, overwhelms infrastructure, or misrepresents request origin. For high-volume, commercial, or production-critical use, contact us before relying on the service.",
+      "Do not use the API or website in a way that degrades availability, bypasses limits, probes security, overwhelms infrastructure, or misrepresents request origin. For high-volume or production-critical use, contact us before relying on the service. Commercial use is covered in the Commercial Use section above.",
     ],
   },
   {
@@ -60,7 +68,7 @@ export const dataTermsSections: DataTermsSection[] = [
     title: "Changes",
     paragraphs: [
       "We may update these Data and API Terms when our datasets, API, licensing approach, upstream sources, or legal requirements change. The date at the top shows when these terms were last updated.",
-      "Questions about data reuse, attribution, high-volume API use, or commercial partnerships can be sent to matthias@orbal-analytics.com.",
+      "Questions about data reuse, attribution, high-volume API use, or commercial use can be sent to Matthias at matthias@orbal-analytics.com.",
     ],
   },
 ];
