@@ -1,5 +1,5 @@
 "use client";
-import { useState, memo, useMemo, use, useEffect, useCallback, useRef, useLayoutEffect } from "react";
+import { useState, memo, useMemo, use, useEffect, useCallback, useRef, useLayoutEffect, useTransition } from "react";
 import { useApplicationDetailsData } from "@/app/(layout)/applications/_contexts/ApplicationDetailsDataContext";
 import { useMaster } from "@/contexts/MasterContext";
 import { ProjectMetadata, useProjectsMetadata } from "@/app/(layout)/applications/_contexts/ProjectsMetadataContext";
@@ -91,10 +91,6 @@ function generateSparkline(points: number, base: number, variance: number) {
 function createEnrichmentHeaders(url: string): Headers {
   const headers = new Headers();
 
-  headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
-  headers.set("Pragma", "no-cache");
-  headers.set("Expires", "0");
-
   if (
     url.includes("api.growthepie.com") &&
     process.env.NEXT_PUBLIC_X_DEVELOPER_TOKEN
@@ -114,6 +110,7 @@ async function applicationEnrichmentFetcher(
   const response = await fetch(url, {
     method: "GET",
     headers: createEnrichmentHeaders(url),
+    cache: "no-cache", // revalidate, reusing the browser's copy when unchanged
   });
 
   if (response.ok) {
@@ -928,6 +925,32 @@ const TABS = [
 
 const VALID_TAB_KEYS = new Set<string>(TABS.map((t) => t.key));
 
+// ─── Back Button ──────────────────────────────────────────────────────────────
+
+// The click handler sits on the button, not on GTPIcon: GTPIcon passes onClick to the inner svg,
+// which leaves the rest of the circle dead and doesn't exist until the icon set has loaded.
+const BackToApplicationsButton = () => {
+  const router = useRouter();
+  // pending until /applications is ready to show
+  const [isPending, startTransition] = useTransition();
+
+  return (
+    <button
+      type="button"
+      aria-label="Back to applications"
+      aria-busy={isPending}
+      onClick={() => startTransition(() => router.push("/applications"))}
+      className="w-[44px] h-[44px] shrink-0 flex items-center justify-center bg-color-bg-medium hover:bg-color-ui-hover active:bg-color-ui-active cursor-pointer rounded-full"
+    >
+      {isPending ? (
+        <div className="size-[18px] border-2 border-color-text-primary border-t-transparent rounded-full animate-spin" />
+      ) : (
+        <GTPIcon icon="gtp-chevronleft-monochrome" size="sm" className="!size-[18px]" containerClassName="!size-[18px] flex items-center justify-center" />
+      )}
+    </button>
+  );
+};
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function Page({
@@ -1031,8 +1054,7 @@ export default function Page({
     <Container className="flex flex-col gap-y-[10px] pt-[45px] md:pt-[30px] select-none">
       {/* Tab bar */}
       <StickyHeader ref={tabsRef} className="flex items-center gap-x-[10px]">
-        <GTPIcon icon="gtp-chevronleft-monochrome" size="sm" className="!size-[18px]" containerClassName="w-[44px] h-[44px] flex items-center justify-center bg-color-bg-medium hover:bg-color-ui-hover cursor-pointer rounded-full"
-        onClick={() => router.push("/applications")} />
+        <BackToApplicationsButton />
         <SectionBar>
           
           {TABS.map((tab, index) => (

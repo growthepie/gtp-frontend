@@ -27,11 +27,6 @@ type ProvidersProps = {
 
 function createFetchHeaders(url: string): Headers {
   const headers = new Headers();
-  
-  // Standard cache control headers
-  headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
-  headers.set("Pragma", "no-cache");
-  headers.set("Expires", "0");
 
   // Add developer token only for external AWS API calls
   const isExternalApi = url.includes('api.growthepie.com');
@@ -51,6 +46,10 @@ const singleOrMultiFetcher = async (urlOrUrls: string | string[]) => {
     const response = await fetch(url, {
       method: "GET",
       headers,
+      // Always check for new data, but reuse the browser's copy when it is unchanged (304).
+      // Don't send this as a Cache-Control header: that forces a CORS preflight per URL and
+      // a full re-download every time.
+      cache: "no-cache",
     });
 
     // Handle expected missing data from chain metrics

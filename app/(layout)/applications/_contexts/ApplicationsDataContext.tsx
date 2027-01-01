@@ -2,9 +2,9 @@
 import ShowLoading from "@/components/layout/ShowLoading";
 import { ApplicationsURLs, MasterURL } from "@/lib/urls";
 import { MasterResponse } from "@/types/api/MasterResponse";
-import { AppDatum } from "@/types/applications/AppOverviewResponse";
+import { AppDatum, AppOverviewResponse } from "@/types/applications/AppOverviewResponse";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import useSWR, { useSWRConfig } from "swr";
+import useSWR from "swr";
 import { useLocalStorage } from "usehooks-ts";
 import { useTimespan } from "./TimespanContext";
 import { getMetricDataKey, useMetrics } from "./MetricsContext";
@@ -398,29 +398,39 @@ export type ApplicationsDataContextType = {
 
 export const ApplicationsDataContext = createContext<ApplicationsDataContextType | undefined>(undefined);
 
+const OVERVIEW_TIMESPANS = ["1d", "7d", "30d", "90d", "365d", "max"];
+
+const getOverviewURL = (timespan: string) => ApplicationsURLs.overview.replace("{timespan}", timespan);
+
+/** Becomes true once `ready` is true and the browser is idle. */
+function useIdleAfter(ready: boolean): boolean {
+  const [isIdle, setIsIdle] = useState(false);
+
+  useEffect(() => {
+    if (!ready || isIdle) return;
+    // Safari doesn't support requestIdleCallback
+    if (typeof window.requestIdleCallback !== "function") {
+      const timeout = setTimeout(() => setIsIdle(true), 200);
+      return () => clearTimeout(timeout);
+    }
+    const handle = window.requestIdleCallback(() => setIsIdle(true), { timeout: 2000 });
+    return () => window.cancelIdleCallback(handle);
+  }, [ready, isIdle]);
+
+  return isIdle;
+}
+
+/** Warms the SWR cache for a timespan that isn't selected, so switching to it is instant. */
+const TimespanPrefetcher = ({ timespan }: { timespan: string }) => {
+  useSWR(getOverviewURL(timespan), { revalidateOnFocus: false });
+  return null;
+};
+
 export const ApplicationsDataProvider = ({ children, disableShowLoading = false }: { children: React.ReactNode; disableShowLoading?: boolean }) => {
   const { ownerProjectToProjectData } = useProjectsMetadata();
   const { timespans, selectedTimespan, setSelectedTimespan, isMonthly, setIsMonthly } = useTimespan();
   const { sort, setSort } = useSort();
   const [focusEnabled] = useLocalStorage("focusEnabled", false);
-
-  // bypass AWS rate limiting in development
-  const headers = new Headers();
-  headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
-  headers.set("Pragma", "no-cache");
-  headers.set("Expires", "0");
-
-  if (process.env.NEXT_PUBLIC_X_DEVELOPER_TOKEN)
-    headers.set("X-Developer-Token", process.env.NEXT_PUBLIC_X_DEVELOPER_TOKEN);
-
-  const requestOptions = {
-    method: "GET",
-    headers: headers,
-  };
-
-  const { fetcher } = useSWRConfig();
-  const fallbackFetcher = (url) => fetch(url, requestOptions).then((r) => r.json());
-
 
   const [showUsd, setShowUsd] = useLocalStorage("showUsd", true);
   const [apiRoot, setApiRoot] = useLocalStorage("apiRoot", "v1");
@@ -516,37 +526,19 @@ export const ApplicationsDataProvider = ({ children, disableShowLoading = false 
     return Get_SupportedChainKeys(master) || [];
   }, [master]);
 
-  const multiFetcher = (urls) => {
-    if (!fetcher) return Promise.all(urls.map(url => fallbackFetcher(url)));
-
-    return Promise.all(urls.map(url => fetcher(url)));
-  }
-
+  // Only the selected timespan blocks the page; the others are prefetched below.
   const {
-    data: applicationsTimespan,
-    error: applicationsTimespanError,
-    isLoading: applicationsTimespanLoading,
-    isValidating: applicationsTimespanValidating,
-  } = useSWR(
-    ["1d", "7d", "30d", "90d", "365d", "max"].map((timeframe) => ApplicationsURLs.overview.replace('{timespan}', `${timeframe}`)), fetcher || multiFetcher);
+    data: applicationsData,
+    isLoading: applicationsLoading,
+    isValidating: applicationsValidating,
+  } = useSWR<AppOverviewResponse>(getOverviewURL(selectedTimespan));
+  const canPrefetch = useIdleAfter(!!applicationsData);
 
   const applicationDataFiltered = useMemo(() => {
-    if (!applicationsTimespan || allChainsDeselected) return [];
-    const applicationsDataTimespan = {
-      "1d": applicationsTimespan[0],
-      "7d": applicationsTimespan[1],
-      "30d": applicationsTimespan[2],
-      "90d": applicationsTimespan[3],
-      "365d": applicationsTimespan[4],
-      "max": applicationsTimespan[5],
-    };
-
-    if (!applicationsDataTimespan || !applicationsDataTimespan[selectedTimespan]) {
-      return [];
-    }
+    if (!applicationsData || allChainsDeselected) return [];
       const aggregated = aggregateProjectData(
-        applicationsDataTimespan[selectedTimespan].data.data,
-        applicationsDataTimespan[selectedTimespan].data.types,
+        applicationsData.data.data,
+        applicationsData.data.types,
         ownerProjectToProjectData,
         {
           origin_key: selectedChainsParam,
@@ -561,7 +553,7 @@ export const ApplicationsDataProvider = ({ children, disableShowLoading = false 
       );
     return aggregated;
   }, [
-    applicationsTimespan,
+    applicationsData,
     selectedTimespan,
     selectedChainsParam,
     allChainsDeselected,
@@ -575,21 +567,11 @@ export const ApplicationsDataProvider = ({ children, disableShowLoading = false 
   ]);
 
   const applicationDataAggregated = useMemo(() => {
-    if (!applicationsTimespan) return [];
-    const applicationsDataTimespan = {
-      "1d": applicationsTimespan[0],
-      "7d": applicationsTimespan[1],
-      "30d": applicationsTimespan[2],
-      "90d": applicationsTimespan[3],
-      "365d": applicationsTimespan[4],
-      "max": applicationsTimespan[5],
-    };
-
-    if (!applicationsDataTimespan || !applicationsDataTimespan[selectedTimespan]) return [];
+    if (!applicationsData) return [];
 
     return aggregateProjectData(
-      applicationsDataTimespan[selectedTimespan].data.data,
-      applicationsDataTimespan[selectedTimespan].data.types,
+      applicationsData.data.data,
+      applicationsData.data.types,
       ownerProjectToProjectData,
       {
         origin_key: [],
@@ -602,12 +584,10 @@ export const ApplicationsDataProvider = ({ children, disableShowLoading = false 
       supportedChainKeys,
       showUsd,
     );
-  }, [applicationsTimespan, selectedTimespan, ownerProjectToProjectData, focusEnabled, supportedChainKeys, showUsd]);
+  }, [applicationsData, selectedTimespan, ownerProjectToProjectData, focusEnabled, supportedChainKeys, showUsd]);
 
   const applicationCountsByChain = useMemo(() => {
-    if (!applicationsTimespan) return [];
-    const timespanIndex = ["1d", "7d", "30d", "90d", "365d", "max"].indexOf(selectedTimespan);
-    const dataset = applicationsTimespan[timespanIndex]?.data;
+    const dataset = applicationsData?.data;
     if (!dataset) return [];
 
     // Use the same project filters and totals as the table, across all chains.
@@ -658,7 +638,7 @@ export const ApplicationsDataProvider = ({ children, disableShowLoading = false 
     return Array.from(counts, ([chain, count]) => ({ chain, count }))
       .sort((a, b) => b.count - a.count || a.chain.localeCompare(b.chain));
   }, [
-    applicationsTimespan,
+    applicationsData,
     selectedTimespan,
     ownerProjectToProjectData,
     selectedStringFiltersParam,
@@ -720,8 +700,8 @@ export const ApplicationsDataProvider = ({ children, disableShowLoading = false 
 
   // Function to check if data is loading
   const getIsLoading = useCallback(() => {
-    return applicationsTimespanLoading || masterLoading;
-  }, [applicationsTimespanLoading, masterLoading]);
+    return applicationsLoading || masterLoading;
+  }, [applicationsLoading, masterLoading]);
 
   return (
     <ApplicationsDataContext.Provider
@@ -733,7 +713,7 @@ export const ApplicationsDataProvider = ({ children, disableShowLoading = false 
         applicationDataAggregated: applicationDataAggregated,
         applicationDataAggregatedAndFiltered,
         applicationCountsByChain,
-        isLoading: applicationsTimespanLoading || masterLoading,
+        isLoading: applicationsLoading || masterLoading,
         applicationsChains: applicationsChains.filter(chain => supportedChainKeys.includes(chain)),
         selectedStringFilters: selectedStringFiltersParam,
         setSelectedStringFilters: (value) => handleFilters(FilterType.SEARCH, value),
@@ -746,10 +726,14 @@ export const ApplicationsDataProvider = ({ children, disableShowLoading = false 
         >
       {!disableShowLoading && (
         <ShowLoading
-          dataLoading={[masterLoading, applicationsTimespanLoading]}
-          dataValidating={[masterValidating, applicationsTimespanValidating]}
+          dataLoading={[masterLoading, applicationsLoading]}
+          dataValidating={[masterValidating, applicationsValidating]}
         />
       )}
+      {canPrefetch &&
+        OVERVIEW_TIMESPANS.filter((timespan) => timespan !== selectedTimespan).map((timespan) => (
+          <TimespanPrefetcher key={timespan} timespan={timespan} />
+        ))}
       {children}
     </ApplicationsDataContext.Provider>
   );

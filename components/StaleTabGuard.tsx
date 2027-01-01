@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 
-const INACTIVITY_MS = 10 * 60 * 1000; // 20 minutes
+const INACTIVITY_MS = 10 * 60 * 1000; // 10 minutes
 const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'wheel'] as const;
 
 export function StaleTabGuard() {
@@ -11,9 +11,15 @@ export function StaleTabGuard() {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const refresh = () => router.refresh(); // clears the client-side route cache
+    let lastActive = Date.now();
+
+    const refresh = () => {
+      lastActive = Date.now();
+      router.refresh(); // clears the client-side route cache
+    };
 
     const resetTimer = () => {
+      lastActive = Date.now();
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
         // Only refresh now if the tab is visible; otherwise the
@@ -24,7 +30,9 @@ export function StaleTabGuard() {
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        refresh();
+        // Quick tab switches keep the current page; only refresh after real inactivity.
+        // Compare timestamps because timers can be paused while hidden or asleep.
+        if (Date.now() - lastActive >= INACTIVITY_MS) refresh();
         resetTimer();
       }
     };

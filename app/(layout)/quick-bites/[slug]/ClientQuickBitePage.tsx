@@ -490,7 +490,7 @@ export default function ClientQuickBitePage({
 
               {/* Author + date */}
               <div className="flex lg:justify-normal justify-between lg:w-auto w-full items-center h-full gap-x-2 text-sm">
-                <Link className="lg:hidden flex items-center justify-center rounded-full w-[36px] h-[36px] bg-color-bg-medium" href={"/"}>
+                <Link className="lg:hidden flex items-center justify-center rounded-full w-[36px] h-[36px] bg-color-bg-medium" href="/quick-bites" aria-label="Back to Quick Bites">
                   <Icon icon={'fluent:arrow-left-32-filled'} className={`w-[20px] h-[25px]`} />
                 </Link>
                 <div className='flex items-center gap-x-[5px] md:flex-row flex-row-reverse whitespace-nowrap'>

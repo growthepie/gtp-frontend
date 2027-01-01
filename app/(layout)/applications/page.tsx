@@ -20,8 +20,6 @@ import { Virtuoso } from "react-virtuoso";
 import { ApplicationCard, ApplicationDisplayName, ApplicationIcon, ApplicationTooltip, Category, CategoryTooltipContent, Chains, formatNumber, Links, MetricTooltip, TopGainersAndLosersTooltip } from "./_components/Components";
 import { ProjectsMetadataProvider, useProjectsMetadata } from "./_contexts/ProjectsMetadataContext";
 import { useSort } from "./_contexts/SortContext";
-import { ApplicationsURLs } from "@/lib/urls";
-import { preload } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { MetricInfo } from "@/types/api/MasterResponse";
@@ -36,11 +34,6 @@ import { GTP_BUTTON_INTERACTION_CLASSES } from "@/components/GTPComponents/Butto
 import StickyHeader from "@/components/layout/StickyHeader";
 import ScrollerHeaderStandIn from "@/components/layout/ScrollerHeaderStandIn";
 
-
-// Preload data for the overview page
-["1d", "7d", "30d", "90d", "365d", "max"].forEach((timespan) => {
-  preload(ApplicationsURLs.overview.replace('{timespan}', timespan), { as: 'fetch', crossOrigin: "anonymous" });
-});
 
 // const SCROLL_POS_KEY = 'scrollPos-applications';
 

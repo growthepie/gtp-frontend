@@ -39,9 +39,43 @@ function restoreAfterLayout(savedScroll: number, retries = 5) {
   });
 }
 
+const MAX_HISTORY = 10;
+
+type HistoryState = {
+  entries: string[];
+  // position of the current page in entries; anything after it is reachable with "forward"
+  index: number;
+};
+
+// A new page was opened: it replaces anything that was ahead of the current page.
+function pushPath({ entries, index }: HistoryState, path: string): HistoryState {
+  const next = [...entries.slice(0, index + 1), path].slice(-MAX_HISTORY);
+  return { entries: next, index: next.length - 1 };
+}
+
+// The user went back or forward: move to that page instead of adding it again.
+function traverseToPath(state: HistoryState, path: string): HistoryState {
+  const { entries, index } = state;
+  for (let distance = 1; distance < entries.length; distance++) {
+    if (entries[index - distance] === path) return { entries, index: index - distance };
+    if (entries[index + distance] === path) return { entries, index: index + distance };
+  }
+  // A page from before this list started (e.g. before a reload), so what precedes it is unknown.
+  return { entries: [path], index: 0 };
+}
+
+// Path a back/forward is heading to, until that page is shown. Listened for here rather than in an
+// effect because popstate listeners run in the order they were added, and the router's (added in
+// an effect) can show the new page before later listeners run.
+let traversalTarget: string | null = null;
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", () => {
+    traversalTarget = window.location.pathname;
+  });
+}
+
 export function NavigationProvider({ children }: NavigationProviderProps) {
-  const [navigationHistory, setNavigationHistory] = useState<string[]>([]);
-  const [previousPath, setPreviousPath] = useState<string | null>(null);
+  const [history, setHistory] = useState<HistoryState>({ entries: [], index: -1 });
   const [pathname, setPathname] = useState<string | null>(null);
   const [usedBrowserBackButton, setUsedBrowserBackButton] = useState(false);
 
@@ -56,26 +90,16 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
   useEffect(() => {
     if (!pathname) return;
 
-    setNavigationHistory(prev => {
-      if (prev[prev.length - 1] === pathname) {
+    const isTraversal = traversalTarget === pathname;
+    traversalTarget = null;
+
+    setHistory(prev => {
+      if (prev.entries[prev.index] === pathname) {
         return prev;
       }
-
-      const updatedHistory = [...prev, pathname];
-      if (updatedHistory.length > 10) {
-        return updatedHistory.slice(-10);
-      }
-      return updatedHistory;
+      return isTraversal ? traverseToPath(prev, pathname) : pushPath(prev, pathname);
     });
   }, [pathname]);
-
-  useEffect(() => {
-    if (navigationHistory.length >= 2) {
-      setPreviousPath(navigationHistory[navigationHistory.length - 2]);
-    } else {
-      setPreviousPath(null);
-    }
-  }, [navigationHistory]);
 
   useEffect(() => {
     if (!pathname) return;
@@ -133,14 +157,11 @@ export function NavigationProvider({ children }: NavigationProviderProps) {
     restoreScroll();
   }, [pathname, usedBrowserBackButton]);
 
-  const getPreviousPath = () => {
-    if (navigationHistory.length >= 2) {
-      return navigationHistory[navigationHistory.length - 2];
-    }
-    return null;
-  };
+  const navigationHistory = history.entries.slice(0, history.index + 1);
+  const canGoBack = history.index > 0;
+  const previousPath = canGoBack ? history.entries[history.index - 1] : null;
+  const getPreviousPath = () => previousPath;
 
-  const canGoBack = navigationHistory.length > 1;
   const [managerReady, setManagerReady] = useState(false);
 
   useEffect(() => {

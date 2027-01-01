@@ -214,11 +214,11 @@ async function fetchGTPMetric(
   granularity: Granularity,
 ): Promise<[number, number][]> {
   const url = `https://api.growthepie.com/v1/metrics/chains/${chain}/${metric}.json`;
-  const headers: Record<string, string> = { "Cache-Control": "no-cache" };
+  const headers: Record<string, string> = {};
   const token = process.env.NEXT_PUBLIC_X_DEVELOPER_TOKEN;
   if (token) headers["X-Developer-Token"] = token;
 
-  const res = await fetch(url, { headers });
+  const res = await fetch(url, { headers, cache: "no-cache" });
   if (!res.ok) throw new Error(`API ${res.status}: ${res.statusText}`);
   const json = await res.json();
 
