@@ -30,6 +30,7 @@ import { getExpandedSearchTermsForBucket, getExcludedGroupLabelsForBucket, getBu
 import { useUIContext } from "@/contexts/UIContext";
 import { isIgnoredChar, isNonEmptyString, normalizeString } from "@/lib/searchNormalize";
 import { buildProjectEditHref } from "@/lib/project-edit-intent";
+import { getProjectQuery } from "./projectQuery";
 
 const filterOptions = <T extends { label: unknown }>(options: T[]) =>
   options.filter(option => isNonEmptyString(option.label));
@@ -1947,21 +1948,6 @@ export const SearchBadge = memo(({
 
 SearchBadge.displayName = 'SearchBadge';
 
-// Detect which project form field a query string likely belongs to
-const detectProjectQueryField = (q: string): { field: "website" | "main_github" | "twitter" | "display_name"; label: string } => {
-  const t = q.trim().toLowerCase();
-  if (t.includes("github.com") || t.startsWith("https://github") || t.startsWith("github.com")) {
-    return { field: "main_github", label: "GitHub URL" };
-  }
-  if (t.includes("x.com") || t.includes("twitter.com") || t.startsWith("@")) {
-    return { field: "twitter", label: "Twitter / X" };
-  }
-  if (t.startsWith("http://") || t.startsWith("https://") || t.includes(".xyz") || t.includes(".io") || t.includes(".com") || t.includes(".org") || t.includes(".finance")) {
-    return { field: "website", label: "website URL" };
-  }
-  return { field: "display_name", label: "project name" };
-};
-
 const Filters = ({ showMore, setShowMore }: { showMore: { [key: string]: boolean }, setShowMore: React.Dispatch<React.SetStateAction<{ [key: string]: boolean }>> }) => {
   const { AllChainsByKeys, data: masterData } = useMaster();
   const projectEditMode = useUIContext((state) => state.projectEditMode);
@@ -2737,9 +2723,8 @@ const Filters = ({ showMore, setShowMore }: { showMore: { [key: string]: boolean
           )}
           {/* ── Add section ── */}
           {(() => {
-            const { field, label } = detectProjectQueryField(memoizedQuery);
-            // Use raw query value (not memoizedQuery) to avoid normalizeString stripping hyphens from URLs
-            const rawValue = query || memoizedQuery;
+            // Search normalization removes URL punctuation needed to choose the form field.
+            const { field, label, value: rawValue } = getProjectQuery(query ?? "");
 
             // Only block adding when an *exact* match exists (the project genuinely
             // already exists). Partial/fuzzy matches still let the user add manually.
@@ -2768,7 +2753,7 @@ const Filters = ({ showMore, setShowMore }: { showMore: { [key: string]: boolean
                   <div className="w-[6px] h-[6px] bg-color-bg-medium rounded-full" />
                 </div>
                 <div className="flex flex-wrap items-center gap-[5px]">
-                  <span className="text-xs text-color-text-secondary">Add &quot;{memoizedQuery}&quot; as {label}:</span>
+                  <span className="text-xs text-color-text-secondary">Add &quot;{rawValue}&quot; as {label}:</span>
                   {field === "website" && (
                     <button
                       type="button"
